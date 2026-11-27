@@ -1,0 +1,2 @@
+# Dev: report violations, do not block, so tenants can iterate. Violations show up in PolicyReports.
+failureAction: Audit

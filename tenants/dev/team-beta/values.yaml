@@ -1,0 +1,26 @@
+# Example tenant: minimal onboarding (UI/CLI only, no GitOps repo yet, no Key Vault).
+tenant:
+  displayName: Team Beta - Reporting
+  owner: team-beta@example.com
+  costCenter: CC-2002
+  contact: "#team-beta"
+
+sso:
+  adminGroups: [<TEAM_BETA_ADMIN_GROUP_OBJECT_ID>]
+  developerGroups: [<TEAM_BETA_DEV_GROUP_OBJECT_ID>]
+
+parallelismLimit: 5
+
+quota:
+  requestsCpu: "4"
+  requestsMemory: 16Gi
+  limitsMemory: 32Gi
+  pods: "50"
+
+workloadIdentity:
+  enabled: true
+  clientId: <TEAM_BETA_DEV_MI_CLIENT_ID>
+
+artifactRepository:
+  enabled: true
+  storageAccount: <TEAM_BETA_DEV_STORAGE_ACCOUNT>

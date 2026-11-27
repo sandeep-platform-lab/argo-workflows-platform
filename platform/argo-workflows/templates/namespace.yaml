@@ -1,0 +1,13 @@
+{{- if .Values.platform.namespace.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+    {{- toYaml .Values.platform.namespace.labels | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+    # Never let Argo CD delete the platform namespace.
+    argocd.argoproj.io/sync-options: Delete=false
+{{- end }}

@@ -1,0 +1,54 @@
+# -----------------------------------------------------------------------------
+# App-of-apps values. Environment specific overrides live in values-<env>.yaml.
+# All <PLACEHOLDER> tokens are listed in docs/placeholders.md
+# -----------------------------------------------------------------------------
+
+# Environment name. Used to pick values-<env>.yaml files and tenants/<env>/ directory.
+environment: dev
+
+# Namespace where Argo CD runs on the shared cluster.
+argocdNamespace: argocd
+
+# Destination cluster (as registered in Argo CD).
+destination:
+  # Use https://kubernetes.default.svc when Argo CD runs in the same cluster.
+  server: <AKS_API_SERVER_URL>
+
+# This (platform) Git repository.
+platformRepo:
+  url: <PLATFORM_GITOPS_REPO_URL>
+  targetRevision: main
+
+# Namespace for the controller + server.
+argoWorkflowsNamespace: argo
+
+# Prefix of every tenant namespace (tenant "team-alpha" -> namespace "awf-team-alpha").
+tenantNamespacePrefix: awf-
+
+# Entra group object IDs that administer the Argo CD projects created here.
+platformAdminGroups:
+  - <PLATFORM_ADMIN_GROUP_OBJECT_ID>
+
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  syncOptions:
+    - ServerSideApply=true
+    - CreateNamespace=false
+    # CRDs (ESO, Argo) may be created by a sibling app in the same sync - don't fail the dry run.
+    - SkipDryRunOnMissingResource=true
+  retry:
+    limit: 10
+    backoff:
+      duration: 15s
+      factor: 2
+      maxDuration: 5m
+
+# Toggle individual components (e.g. disable policies while Kyverno is not yet installed).
+components:
+  argoWorkflows: true
+  policies: true
+  tenants: true
+  # Lab only: External Secrets Operator, lab secret store, Postgres + Azurite stand-ins (lab/).
+  labPrerequisites: false

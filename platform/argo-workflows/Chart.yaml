@@ -1,0 +1,15 @@
+apiVersion: v2
+name: platform-argo-workflows
+description: >-
+  Platform wrapper around the upstream argo-workflows chart. Adds enterprise defaults
+  (SSO with Entra ID, namespace-delegated RBAC, HA, archive, governance defaults,
+  platform ClusterWorkflowTemplates, secrets from Key Vault, monitoring).
+type: application
+version: 1.0.0
+# appVersion tracks the upstream Argo Workflows release bundled by the dependency below.
+appVersion: "v4.1.7"
+dependencies:
+  - name: argo-workflows
+    # Pin exactly. Upgrades = PR that bumps this + `helm dependency update` + dev soak. See docs/operations.md
+    version: 2.0.19
+    repository: https://argoproj.github.io/argo-helm

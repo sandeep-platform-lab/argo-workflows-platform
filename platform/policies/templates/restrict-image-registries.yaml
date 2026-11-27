@@ -1,0 +1,33 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: awf-restrict-image-registries
+  labels:
+    {{- include "policies.labels" . | nindent 4 }}
+  annotations:
+    {{- include "policies.annotations" (dict "subject" "Pod" "description" "Workflow pods in tenant namespaces may only use images from approved registries (supply chain control).") | nindent 4 }}
+spec:
+  background: true
+  rules:
+    - name: approved-registries
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                {{- toYaml .Values.tenantNamespaceSelector | nindent 16 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: >-
+          Image "{{`{{ element.image }}`}}" is not from an approved registry
+          ({{ join ", " .Values.allowedRegistries }}). Mirror it into an approved ACR.
+        foreach:
+          - list: "request.object.spec.[initContainers, containers, ephemeralContainers][]"
+            deny:
+              conditions:
+                all:
+                  {{- range .Values.allowedRegistries }}
+                  - key: "{{`{{ element.image }}`}}"
+                    operator: NotEquals
+                    value: "{{ . }}*"
+                  {{- end }}

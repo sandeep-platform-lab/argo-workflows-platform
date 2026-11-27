@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: awf-require-tenant-namespace-labels
+  labels:
+    {{- include "policies.labels" . | nindent 4 }}
+  annotations:
+    {{- include "policies.annotations" (dict "subject" "Namespace" "description" "Tenant namespaces must declare tenant, owner and cost center for chargeback and incident routing.") | nindent 4 }}
+spec:
+  background: true
+  rules:
+    - name: required-labels
+      match:
+        any:
+          - resources:
+              kinds: [Namespace]
+              selector:
+                {{- toYaml .Values.tenantNamespaceSelector | nindent 16 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: "Tenant namespaces must carry labels: {{ join ", " .Values.requiredNamespaceLabels }}"
+        pattern:
+          metadata:
+            labels:
+              {{- range .Values.requiredNamespaceLabels }}
+              {{ . }}: "?*"
+              {{- end }}

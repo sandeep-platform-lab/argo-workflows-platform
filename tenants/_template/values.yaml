@@ -1,0 +1,52 @@
+# -----------------------------------------------------------------------------
+# Tenant onboarding file. Copy to tenants/<env>/<tenant-name>/values.yaml
+#   - <tenant-name> becomes the namespace "awf-<tenant-name>" (lowercase, dash, <= 42 chars)
+#   - Fill every <PLACEHOLDER>; see docs/tenant-onboarding.md
+#   - Values outside this file's keys are platform-owned and will be rejected in review.
+# -----------------------------------------------------------------------------
+tenant:
+  displayName: <PROJECT_DISPLAY_NAME>
+  owner: <OWNER_DL_OR_EMAIL>
+  costCenter: <COST_CENTER>
+  contact: <SUPPORT_CHANNEL_OR_ONCALL>
+  tier: standard                      # standard | critical
+
+sso:                                  # Entra ID security group OBJECT IDs (not names)
+  adminGroups: [<TENANT_ADMIN_GROUP_OBJECT_ID>]
+  developerGroups: [<TENANT_DEV_GROUP_OBJECT_ID>]
+  viewerGroups: [<TENANT_VIEW_GROUP_OBJECT_ID>]
+
+parallelismLimit: 10
+
+quota:
+  requestsCpu: "8"
+  requestsMemory: 32Gi
+  limitsMemory: 64Gi
+  pods: "100"
+
+workloadIdentity:
+  enabled: true
+  clientId: <TENANT_MANAGED_IDENTITY_CLIENT_ID>
+
+artifactRepository:
+  enabled: true
+  storageAccount: <TENANT_STORAGE_ACCOUNT_NAME>
+  container: argo-artifacts
+
+secretStore:
+  enabled: false
+  vaultUrl: https://<TENANT_KEYVAULT_NAME>.vault.azure.net
+
+networkPolicy:
+  egress: []
+  #  - cidr: <ON_PREM_DB_CIDR>
+  #    ports: [{ port: 1433, protocol: TCP }]
+
+ci:
+  enabled: true
+
+gitops:
+  enabled: true
+  repoURL: <TENANT_GIT_REPO_URL>
+  targetRevision: main
+  path: argo-workflows

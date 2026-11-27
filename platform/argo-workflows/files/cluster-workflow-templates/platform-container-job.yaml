@@ -1,0 +1,48 @@
+# Paved-road job runner: one container, retries, sane resources, exit notification hook.
+# Usage from a tenant WorkflowTemplate:
+#   templateRef: { name: platform-container-job, template: run, clusterScope: true }
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: platform-container-job
+  labels:
+    platform.example.com/library: "true"
+  annotations:
+    workflows.argoproj.io/description: >-
+      Runs a shell command in a container image from an approved registry with retries
+      and platform defaults. Owned by Platform Engineering.
+    workflows.argoproj.io/maintainer: platform-engineering
+    workflows.argoproj.io/version: ">= 4.1.0"
+spec:
+  entrypoint: run
+  templates:
+    - name: run
+      inputs:
+        parameters:
+          - name: image
+            description: Fully qualified image from an approved registry
+          - name: command
+            description: Shell command executed with /bin/sh -c
+          - name: cpu
+            default: "500m"
+          - name: memory
+            default: "512Mi"
+          - name: retries
+            default: "2"
+      retryStrategy:
+        limit: "{{inputs.parameters.retries}}"
+        retryPolicy: OnError
+        backoff:
+          duration: 30s
+          factor: "2"
+          maxDuration: 30m
+      container:
+        image: "{{inputs.parameters.image}}"
+        command: [/bin/sh, -c]
+        args: ["{{inputs.parameters.command}}"]
+        resources:
+          requests:
+            cpu: "{{inputs.parameters.cpu}}"
+            memory: "{{inputs.parameters.memory}}"
+          limits:
+            memory: "{{inputs.parameters.memory}}"

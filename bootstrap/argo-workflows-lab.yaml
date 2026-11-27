@@ -1,0 +1,26 @@
+# Root Application for the LAB environment (local k3d cluster "k3d-lab", Argo CD in the same cluster).
+#   kubectl --context k3d-lab apply -f bootstrap/argo-workflows-lab.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows-platform-lab
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sandeep-platform-lab/argo-workflows-platform.git
+    targetRevision: main
+    path: argocd
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-lab.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

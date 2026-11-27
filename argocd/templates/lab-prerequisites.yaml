@@ -1,0 +1,106 @@
+{{- if .Values.components.labPrerequisites }}
+# -----------------------------------------------------------------------------
+# LAB ONLY. Stand-ins for what a real AKS landing zone provides:
+#   External Secrets Operator      (shared operator)
+#   lab-secret-store               (stand-in for Azure Key Vault)
+#   Postgres + Azurite             (stand-ins for Azure PostgreSQL / Azure Blob Storage)
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: argo-workflows-lab-prereqs
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+spec:
+  description: LAB ONLY - stand-ins for landing-zone services
+  sourceRepos:
+    - {{ .Values.platformRepo.url }}
+    - https://charts.external-secrets.io
+  destinations:
+    - { server: {{ .Values.destination.server }}, namespace: external-secrets }
+    - { server: {{ .Values.destination.server }}, namespace: lab-secrets }
+    - { server: {{ .Values.destination.server }}, namespace: lab-awf-services }
+    - { server: {{ .Values.destination.server }}, namespace: "" }
+  clusterResourceWhitelist:
+    - { group: "*", kind: "*" }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-external-secrets
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: argo-workflows-lab-prereqs
+  source:
+    repoURL: https://charts.external-secrets.io
+    chart: external-secrets
+    targetRevision: 2.15.0
+    helm:
+      releaseName: external-secrets
+      valuesObject:
+        installCRDs: true
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: external-secrets
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff: { duration: 15s, factor: 2, maxDuration: 5m }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-secret-store
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: argo-workflows-lab-prereqs
+  source:
+    repoURL: {{ .Values.platformRepo.url }}
+    targetRevision: {{ .Values.platformRepo.targetRevision }}
+    path: lab/secret-store
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: lab-secrets
+  syncPolicy:
+    {{- include "gitops.syncPolicy" . | nindent 4 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-backing-services
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: argo-workflows-lab-prereqs
+  source:
+    repoURL: {{ .Values.platformRepo.url }}
+    targetRevision: {{ .Values.platformRepo.targetRevision }}
+    path: lab/backing-services
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: lab-awf-services
+  syncPolicy:
+    {{- include "gitops.syncPolicy" . | nindent 4 }}
+{{- end }}

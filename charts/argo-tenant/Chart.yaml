@@ -1,0 +1,8 @@
+apiVersion: v2
+name: argo-tenant
+description: >-
+  Onboards a project (tenant) onto the shared Argo Workflows service: namespace, quotas,
+  network isolation, SSO-mapped RBAC, workflow identity, artifact repository, secret store
+  and a scoped Argo CD project for the tenant's own workflow repository.
+type: application
+version: 1.0.0

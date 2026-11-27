@@ -1,0 +1,75 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: awf-restrict-workflow-spec
+  labels:
+    {{- include "policies.labels" . | nindent 4 }}
+  annotations:
+    {{- include "policies.annotations" (dict "subject" "Workflow, WorkflowTemplate, CronWorkflow" "description" "Prevents tenants from escalating via service accounts, podSpecPatch or unbounded run time.") | nindent 4 }}
+spec:
+  background: true
+  rules:
+    # --- 1. Only platform-provisioned workflow service accounts --------------------------
+    - name: allowed-service-accounts
+      match:
+        {{- include "policies.matchWorkflowKinds" . | nindent 8 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: >-
+          serviceAccountName must be one of {{ join ", " .Values.allowedWorkflowServiceAccounts }}
+          (omit it to use the platform default "wf-executor").
+        deny:
+          conditions:
+            any:
+              - key: "{{`{{ request.object.spec.serviceAccountName || request.object.spec.workflowSpec.serviceAccountName || 'wf-executor' }}`}}"
+                operator: AnyNotIn
+                value:
+                  {{- toYaml .Values.allowedWorkflowServiceAccounts | nindent 18 }}
+              - key: "{{`{{ request.object.spec.[templates, workflowSpec.templates][][].serviceAccountName || ['wf-executor'] }}`}}"
+                operator: AnyNotIn
+                value:
+                  {{- toYaml .Values.allowedWorkflowServiceAccounts | nindent 18 }}
+    # --- 2. podSpecPatch can bypass platform defaults ------------------------------------
+    - name: deny-pod-spec-patch
+      match:
+        {{- include "policies.matchWorkflowKinds" . | nindent 8 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: podSpecPatch is not allowed on the shared platform. Use template fields (resources, nodeSelector, ...) instead.
+        deny:
+          conditions:
+            any:
+              - key: "{{`{{ request.object.spec.podSpecPatch || request.object.spec.workflowSpec.podSpecPatch || '' }}`}}"
+                operator: NotEquals
+                value: ""
+              - key: {{ "{{ length(request.object.spec.[templates, workflowSpec.templates][][].podSpecPatch || `[]`) }}" | quote }}
+                operator: GreaterThan
+                value: 0
+    # --- 3. Bounded run time -------------------------------------------------------------
+    {{- if gt (int .Values.maxActiveDeadlineSeconds) 0 }}
+    - name: max-active-deadline
+      match:
+        {{- include "policies.matchWorkflowKinds" . | nindent 8 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: activeDeadlineSeconds may not exceed {{ .Values.maxActiveDeadlineSeconds }} seconds. Request an exception if a job legitimately needs longer.
+        deny:
+          conditions:
+            any:
+              - key: {{ "{{ to_number(request.object.spec.activeDeadlineSeconds || request.object.spec.workflowSpec.activeDeadlineSeconds || `0`) }}" | quote }}
+                operator: GreaterThan
+                value: {{ .Values.maxActiveDeadlineSeconds }}
+    {{- end }}
+    # --- 4. No host-level escape hatches in templates (PSA also blocks these on pods) ----
+    - name: deny-host-namespaces-in-templates
+      match:
+        {{- include "policies.matchWorkflowKinds" . | nindent 8 }}
+      validate:
+        failureAction: {{ .Values.failureAction }}
+        message: hostNetwork / hostPID / hostIPC are not allowed.
+        deny:
+          conditions:
+            any:
+              - key: {{ "{{ request.object.spec.hostNetwork || request.object.spec.workflowSpec.hostNetwork || `false` }}" | quote }}
+                operator: Equals
+                value: true

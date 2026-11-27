@@ -1,0 +1,34 @@
+# Exit handler that posts workflow status to a webhook (Teams / Slack / generic).
+# The tenant provides Secret "notify-webhook" (key "url") in its namespace, e.g. via ExternalSecret.
+# Usage in a tenant workflow:
+#   onExit: notify
+#   templates:
+#     - name: notify
+#       steps: [[{ name: notify, templateRef: { name: platform-exit-notify, template: notify, clusterScope: true } }]]
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: platform-exit-notify
+  labels:
+    platform.example.com/library: "true"
+  annotations:
+    workflows.argoproj.io/description: Posts the workflow result to a webhook stored in Secret notify-webhook.
+    workflows.argoproj.io/maintainer: platform-engineering
+spec:
+  templates:
+    - name: notify
+      container:
+        image: __UTILITY_IMAGE__
+        command: [/bin/sh, -c]
+        args:
+          - >-
+            curl -sS -f -X POST -H 'Content-Type: application/json'
+            -d "{\"text\": \"Workflow {{workflow.namespace}}/{{workflow.name}} finished: {{workflow.status}} ({{workflow.duration}}s)\"}"
+            "$WEBHOOK_URL"
+        env:
+          - name: WEBHOOK_URL
+            valueFrom:
+              secretKeyRef: { name: notify-webhook, key: url }
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 64Mi }

@@ -1,0 +1,5 @@
+environment: dev
+destination:
+  server: <AKS_DEV_API_SERVER_URL>
+platformRepo:
+  targetRevision: main

@@ -1,0 +1,66 @@
+# LAB ONLY: stand-in for Azure Database for PostgreSQL (workflow archive).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: postgres-credentials
+  namespace: lab-awf-services
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: lab-secret-store }
+  target: { name: postgres-credentials }
+  data:
+    - { secretKey: POSTGRES_USER, remoteRef: { key: argo-db-username, property: value } }
+    - { secretKey: POSTGRES_PASSWORD, remoteRef: { key: argo-db-password, property: value } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: argo-postgres
+  namespace: lab-awf-services
+spec:
+  selector: { app: argo-postgres }
+  ports: [{ name: postgres, port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: argo-postgres
+  namespace: lab-awf-services
+spec:
+  serviceName: argo-postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: argo-postgres }
+  template:
+    metadata:
+      labels: { app: argo-postgres }
+    spec:
+      securityContext:
+        runAsUser: 70        # postgres user in the alpine image
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:17.6-alpine
+          env:
+            - { name: POSTGRES_DB, value: argo_workflows }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          envFrom:
+            - secretRef: { name: postgres-credentials }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: [pg_isready, -U, argo, -d, argo_workflows] }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }

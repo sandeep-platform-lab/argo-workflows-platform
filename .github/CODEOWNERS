@@ -1,0 +1,12 @@
+# Governance: every change needs Platform Engineering review.
+*                                   @<ORG>/<PLATFORM_TEAM>
+
+# Platform-only areas (no tenant self-approval possible).
+/argocd/                            @<ORG>/<PLATFORM_TEAM>
+/bootstrap/                         @<ORG>/<PLATFORM_TEAM>
+/platform/                          @<ORG>/<PLATFORM_TEAM> @<ORG>/<SECURITY_TEAM>
+/charts/                            @<ORG>/<PLATFORM_TEAM>
+
+# Tenant onboarding files: platform + the tenant's own approvers.
+# Add one line per tenant during onboarding, e.g.:
+# /tenants/*/team-alpha/            @<ORG>/<PLATFORM_TEAM> @<ORG>/team-alpha-admins

@@ -1,0 +1,24 @@
+# LAB tenant: GitOps-managed workflows from examples/tenant-repo/argo-workflows/lab.
+tenant:
+  displayName: Team Alpha - Finance ETL (lab)
+  owner: team-alpha-leads@example.com
+  costCenter: CC-1001
+  contact: "#team-alpha-support"
+sso:
+  adminGroups: [a5a69363-937f-4460-80e1-f5bc4605a174]
+  developerGroups: [f4317da3-a689-43a2-a584-808dc178b510]
+  viewerGroups: [b6be766d-2b37-42ec-b780-8fc7d1acce01]
+parallelismLimit: 3
+quota:
+  requestsCpu: "4"
+  requestsMemory: 8Gi
+  limitsMemory: 16Gi
+  pods: "40"
+artifactRepository:
+  enabled: true
+  container: team-alpha-artifacts
+gitops:
+  enabled: true
+  repoURL: https://github.com/sandeep-platform-lab/argo-workflows-platform.git
+  targetRevision: main
+  path: examples/tenant-repo/argo-workflows/lab

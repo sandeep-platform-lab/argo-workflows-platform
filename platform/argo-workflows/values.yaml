@@ -1,0 +1,291 @@
+# =============================================================================
+# Shared Argo Workflows - platform defaults (all environments)
+# Environment overrides: values-dev.yaml, values-prod.yaml
+# Placeholders (<LIKE_THIS>) are catalogued in docs/placeholders.md
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Platform (wrapper chart) settings
+# ---------------------------------------------------------------------------
+platform:
+  environment: dev
+  # Hostname of the Argo Server UI/API.
+  hostname: <ARGO_WORKFLOWS_HOSTNAME>
+
+  namespace:
+    # Create and label the "argo" namespace from this chart.
+    create: true
+    labels:
+      pod-security.kubernetes.io/enforce: restricted
+      platform.example.com/owner: platform-engineering
+
+  # External Secrets Operator: pulls SSO client + DB credentials from the platform Key Vault.
+  externalSecrets:
+    enabled: true
+    secretStoreRef:
+      kind: ClusterSecretStore
+      name: <PLATFORM_CLUSTER_SECRET_STORE>
+    refreshInterval: 1h
+    # Optional "property" inside each remote secret (Key Vault: leave empty; Kubernetes provider: e.g. "value").
+    remoteProperty: ""
+    sso:
+      # Key Vault secret names
+      clientIdKey: <KV_SECRET_ARGO_SSO_CLIENT_ID>
+      clientSecretKey: <KV_SECRET_ARGO_SSO_CLIENT_SECRET>
+    archive:
+      usernameKey: <KV_SECRET_ARGO_DB_USERNAME>
+      passwordKey: <KV_SECRET_ARGO_DB_PASSWORD>
+
+  # SSO RBAC for platform personas. Tenant personas live in the tenant namespaces (charts/argo-tenant).
+  ssoRbac:
+    platformAdminGroups:
+      - <PLATFORM_ADMIN_GROUP_OBJECT_ID>
+    platformSupportGroups:
+      - <PLATFORM_SUPPORT_GROUP_OBJECT_ID>
+
+  # Library of platform-maintained ClusterWorkflowTemplates (paved road).
+  clusterWorkflowTemplates:
+    enabled: true
+    # Image used by the platform templates (mirror into the platform ACR).
+    utilityImage: <PLATFORM_ACR_LOGIN_SERVER>/platform/utility:<UTILITY_IMAGE_TAG>
+
+  networkPolicy:
+    enabled: true
+    # Namespace (label selector) of the shared ingress controller.
+    ingressControllerNamespaceSelector:
+      kubernetes.io/metadata.name: <INGRESS_CONTROLLER_NAMESPACE>
+    monitoringNamespaceSelector:
+      kubernetes.io/metadata.name: <MONITORING_NAMESPACE>
+
+  monitoring:
+    prometheusRules:
+      enabled: true
+      labels:
+        release: <PROMETHEUS_RULE_SELECTOR_LABEL>
+
+# ---------------------------------------------------------------------------
+# Upstream chart values (https://github.com/argoproj/argo-helm/tree/main/charts/argo-workflows)
+# ---------------------------------------------------------------------------
+argo-workflows:
+  fullnameOverride: argo-workflows
+
+  # Pull every image from the platform ACR (mirrored from quay.io) - required by registry policy.
+  images:
+    pullPolicy: IfNotPresent
+  crds:
+    install: true
+    keep: true          # never delete CRDs (and therefore every tenant's workflows) on uninstall
+    full: true
+    # Full CRDs are applied by a hook Job (Argo CD runs it as PreSync).
+    upgradeJob:
+      image:
+        registry: <PLATFORM_ACR_LOGIN_SERVER>
+        repository: argoproj/argo-workflows-crdinstaller
+
+  # Cluster-wide controller: watches all namespaces; tenants get their own SAs via charts/argo-tenant.
+  singleNamespace: false
+  # Aggregated ClusterRoles argo-workflows-{view,edit,admin}; used by platform personas.
+  createAggregateRoles: true
+
+  workflow:
+    serviceAccount:
+      create: false     # tenant chart owns workflow service accounts
+    rbac:
+      create: false
+
+  controller:
+    image:
+      registry: <PLATFORM_ACR_LOGIN_SERVER>
+      repository: argoproj/workflow-controller
+    replicas: 2         # leader election; one active
+    # Upstream sets container securityContext but no seccompProfile -> required for PSA "restricted".
+    podSecurityContext:
+      seccompProfile: { type: RuntimeDefault }
+    pdb:
+      enabled: true
+      minAvailable: 1
+    resources:
+      requests: { cpu: 250m, memory: 512Mi }
+      limits: { memory: 2Gi }
+    # Do not create per-namespace RBAC from the upstream chart.
+    workflowNamespaces: []
+    # --- Capacity guard-rails -------------------------------------------------
+    parallelism: 500              # max running workflows cluster wide
+    namespaceParallelism: 20      # default per tenant; override with ns label workflows.argoproj.io/parallelism-limit
+    resourceRateLimit:
+      limit: 20                   # pods/s
+      burst: 50
+    # --- Defaults merged into every Workflow (tenants may override except where Kyverno forbids) ---
+    workflowDefaults:
+      spec:
+        ttlStrategy:
+          secondsAfterCompletion: 259200   # 3 days
+          secondsAfterSuccess: 86400       # 1 day
+        podGC:
+          strategy: OnPodCompletion
+          deleteDelayDuration: 300s
+        activeDeadlineSeconds: 86400       # 24h hard stop
+        serviceAccountName: wf-executor    # created in every tenant ns
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 8737
+          fsGroup: 8737
+          seccompProfile:
+            type: RuntimeDefault
+        podMetadata:
+          labels:
+            platform.example.com/managed-by: argo-workflows
+        archiveLogs: true
+    # Uncomment to force tenants to submit only via WorkflowTemplates (stronger governance).
+    workflowRestrictions: {}
+    #   templateReferencing: Strict
+    # --- Archive -----------------------------------------------------------------
+    persistence:
+      archive: true
+      archiveTTL: 30d
+      nodeStatusOffLoad: true
+      connectionPool:
+        maxIdleConns: 50
+        maxOpenConns: 0
+      postgresql:
+        host: <POSTGRES_HOST>
+        port: 5432
+        database: argo_workflows
+        tableName: argo_workflows
+        userNameSecret: { name: argo-postgres-config, key: username }
+        passwordSecret: { name: argo-postgres-config, key: password }
+        ssl: true
+        sslMode: require
+    retentionPolicy:
+      completed: 100
+      failed: 50
+      errored: 50
+    metricsConfig:
+      enabled: true
+    telemetryConfig:
+      enabled: true
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: <PROMETHEUS_RULE_SELECTOR_LABEL>
+    logging:
+      level: info
+      format: json
+    # Events are kept but node events are noisy at multi-tenant scale.
+    nodeEvents:
+      enabled: false
+    workflowEvents:
+      enabled: true
+    links:
+      - name: Workflow logs (Log Analytics)
+        scope: workflow
+        url: <LOG_ANALYTICS_WORKFLOW_LINK>   # e.g. Azure portal deep link using ${metadata.namespace} ${metadata.name}
+      - name: Pod logs (Log Analytics)
+        scope: pod-logs
+        url: <LOG_ANALYTICS_POD_LINK>
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: argo-workflows-workflow-controller
+    priorityClassName: <PLATFORM_PRIORITY_CLASS>   # e.g. a shared "platform-critical" PriorityClass
+
+  # Executor (init/wait sidecars) - restricted PSS compliant, pulled from ACR.
+  executor:
+    image:
+      registry: <PLATFORM_ACR_LOGIN_SERVER>
+      repository: argoproj/argoexec
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 8737
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: [ALL] }
+      seccompProfile: { type: RuntimeDefault }
+
+  # Defaults applied to every tenant "main" container, so tenants pass PSA "restricted" out of the box.
+  mainContainer:
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { memory: 1Gi }
+    securityContext:
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities: { drop: [ALL] }
+      seccompProfile: { type: RuntimeDefault }
+
+  server:
+    image:
+      registry: <PLATFORM_ACR_LOGIN_SERVER>
+      repository: argoproj/argocli
+    replicas: 2
+    podSecurityContext:
+      seccompProfile: { type: RuntimeDefault }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 5
+      targetCPUUtilizationPercentage: 70
+    pdb:
+      enabled: true
+      minAvailable: 1
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 1Gi }
+    # sso  = humans via Entra ID
+    # client = machines (tenant CI) via ServiceAccount bearer token
+    authModes: [sso, client]
+    extraEnv:
+      # Look up SSO ServiceAccounts in the namespace being accessed (per-tenant RBAC).
+      - name: SSO_DELEGATE_RBAC_TO_NAMESPACE
+        value: "true"
+    sso:
+      enabled: true
+      issuer: https://login.microsoftonline.com/<ENTRA_TENANT_ID>/v2.0
+      clientId: { name: argo-server-sso, key: client-id }
+      clientSecret: { name: argo-server-sso, key: client-secret }
+      redirectUrl: https://<ARGO_WORKFLOWS_HOSTNAME>/oauth2/callback
+      scopes: [openid, profile, email]
+      sessionExpiry: 10h
+      rbac:
+        enabled: true
+      # Entra ID emits group object IDs in the "groups" claim (configure groupMembershipClaims=SecurityGroup
+      # and assign groups to the enterprise app to avoid the 200-group overage).
+      customGroupClaimName: groups
+    # Platform admins may edit ClusterWorkflowTemplates through Git only.
+    clusterWorkflowTemplates:
+      enabled: true
+      enableEditing: false
+    logging:
+      level: info
+      format: json
+    ingress:
+      enabled: true
+      ingressClassName: <INGRESS_CLASS_NAME>
+      # TLS issuer annotation is set per environment (values-<env>.yaml).
+      annotations: {}
+      hosts:
+        - <ARGO_WORKFLOWS_HOSTNAME>
+      paths: [/]
+      pathType: Prefix
+      tls:
+        - secretName: argo-workflows-server-tls
+          hosts:
+            - <ARGO_WORKFLOWS_HOSTNAME>
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: argo-workflows-server
+    priorityClassName: <PLATFORM_PRIORITY_CLASS>
+
+  # No global artifact repository: every tenant gets its own via the
+  # "artifact-repositories" ConfigMap in its namespace (charts/argo-tenant).
+  artifactRepository: {}

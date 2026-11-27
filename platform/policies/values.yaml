@@ -1,0 +1,31 @@
+# Namespaces governed by these policies carry this label (set by charts/argo-tenant).
+tenantNamespaceSelector:
+  matchLabels:
+    platform.example.com/argo-workflows-tenant: "true"
+
+# Audit = report only (PolicyReports), Enforce = reject at admission.
+failureAction: Enforce
+
+# Images must start with one of these prefixes.
+allowedRegistries:
+  - <PLATFORM_ACR_LOGIN_SERVER>/
+  - <TENANT_SHARED_ACR_LOGIN_SERVER>/
+
+# Workflow pods may only run as these ServiceAccounts (created by charts/argo-tenant).
+allowedWorkflowServiceAccounts:
+  - wf-executor
+  - wf-*
+
+# Upper bound for spec.activeDeadlineSeconds (seconds). 0 disables the check.
+maxActiveDeadlineSeconds: 172800   # 48h
+
+# Labels every tenant namespace must carry (cost attribution & ownership).
+requiredNamespaceLabels:
+  - platform.example.com/tenant
+  - platform.example.com/cost-center
+  - platform.example.com/owner
+
+# Mutate Workflows in namespaces labelled below so their pods get the Azure Workload Identity label.
+workloadIdentity:
+  enabled: true
+  namespaceLabel: platform.example.com/workload-identity

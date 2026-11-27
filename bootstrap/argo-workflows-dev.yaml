@@ -1,0 +1,28 @@
+# Root Application for the shared Argo Workflows service on the dev cluster.
+# Applied ONCE by a platform admin (kubectl apply -f) - everything else is reconciled by Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows-platform-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  # The root app lives in the shared "default"-like platform bootstrap project of your Argo CD.
+  project: <ARGOCD_BOOTSTRAP_PROJECT>
+  source:
+    repoURL: <PLATFORM_GITOPS_REPO_URL>
+    targetRevision: main
+    path: argocd
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    # The root app only creates Argo CD objects, so it always targets the Argo CD cluster itself.
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

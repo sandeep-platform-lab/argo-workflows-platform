@@ -1,0 +1,77 @@
+{{- /*
+SSO RBAC in the Argo installation namespace.
+
+With SSO_DELEGATE_RBAC_TO_NAMESPACE=true the server first evaluates rbac-rule
+annotations on ServiceAccounts in the namespace being accessed (tenant SAs, see
+charts/argo-tenant). When none match it falls back to the SAs below. Therefore:
+  * sso-default must NOT hold any namespaced permissions (it would leak into every tenant)
+  * platform personas get cluster-wide rights through ClusterRoleBindings
+*/ -}}
+{{- $personas := list
+  (dict "name" "sso-platform-admin"   "precedence" 100 "rule" (include "platform.groupsRule" .Values.platform.ssoRbac.platformAdminGroups)   "clusterRoles" (list "argo-workflows-admin" "awf-platform-pod-reader"))
+  (dict "name" "sso-platform-support" "precedence" 50  "rule" (include "platform.groupsRule" .Values.platform.ssoRbac.platformSupportGroups) "clusterRoles" (list "argo-workflows-view" "awf-platform-pod-reader"))
+  (dict "name" "sso-default"          "precedence" 0   "rule" "true"                                                                         "clusterRoles" (list "awf-clusterworkflowtemplate-reader"))
+}}
+{{- range $personas }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "platform.labels" $ | nindent 4 }}
+  annotations:
+    workflows.argoproj.io/rbac-rule: {{ .rule | quote }}
+    workflows.argoproj.io/rbac-rule-precedence: {{ .precedence | quote }}
+    workflows.argoproj.io/service-account-token.name: {{ printf "%s.service-account-token" .name }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: {{ printf "%s.service-account-token" .name }}
+  labels:
+    {{- include "platform.labels" $ | nindent 4 }}
+  annotations:
+    kubernetes.io/service-account.name: {{ .name }}
+{{- $sa := .name }}
+{{- range .clusterRoles }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-%s" $sa . | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "platform.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: awf-clusterworkflowtemplate-reader
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [clusterworkflowtemplates]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: awf-platform-pod-reader
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]

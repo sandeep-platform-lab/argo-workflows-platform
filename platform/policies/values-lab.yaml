@@ -1,0 +1,10 @@
+# Lab: Enforce, so denials can be demonstrated. Registries = upstream public registries (no ACR on k3d).
+failureAction: Enforce
+allowedRegistries:
+  - quay.io/argoproj/
+  - docker.io/library/
+  - docker.io/curlimages/
+  - mcr.microsoft.com/
+maxActiveDeadlineSeconds: 86400
+workloadIdentity:
+  enabled: false      # no Azure Workload Identity on k3d

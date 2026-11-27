@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: nightly-etl
+  namespace: awf-team-alpha
+spec:
+  schedules:
+    - "0 * * * *"          # hourly in the lab
+  timezone: Europe/Zurich
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  workflowSpec:
+    workflowTemplateRef:
+      name: nightly-etl

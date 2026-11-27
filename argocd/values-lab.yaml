@@ -1,0 +1,11 @@
+# Lab: local k3d cluster "k3d-lab" with its existing Argo CD (same cluster).
+environment: lab
+destination:
+  server: https://kubernetes.default.svc
+platformRepo:
+  url: https://github.com/sandeep-platform-lab/argo-workflows-platform.git
+  targetRevision: main
+platformAdminGroups:
+  - 5ba777f0-7e42-4602-8321-8a6db2ecba77
+components:
+  labPrerequisites: true

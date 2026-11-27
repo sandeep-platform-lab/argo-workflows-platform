@@ -1,0 +1,55 @@
+{{- if .Values.artifactRepository.enabled }}
+{{- $ar := .Values.artifactRepository }}
+{{- $ns := include "tenant.namespace" . }}
+{{- $useKey := $ar.accountKey.externalSecret.enabled }}
+# Namespace default artifact repository - picked up automatically by every workflow in this namespace.
+# Default auth: useSDKCreds -> DefaultAzureCredential -> workload identity of the pod's service account
+# (the managed identity needs "Storage Blob Data Contributor" on the container, granted by IaC).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artifact-repositories
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+  annotations:
+    workflows.argoproj.io/default-artifact-repository: azure-blob
+data:
+  azure-blob: |
+    archiveLogs: {{ $ar.archiveLogs }}
+    azure:
+      endpoint: {{ $ar.endpoint | default (printf "https://%s.blob.core.windows.net" $ar.storageAccount) }}
+      container: {{ $ar.container }}
+      blobNameFormat: {{ "\"{{workflow.namespace}}/{{workflow.name}}/{{pod.name}}\"" }}
+      {{- if $useKey }}
+      accountKeySecret:
+        name: artifact-storage-key
+        key: account-access-key
+      {{- else }}
+      useSDKCreds: true
+      {{- end }}
+{{- if $useKey }}
+---
+# Lab / emulator only: storage account key synced from the secret store. Production uses workload identity.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: artifact-storage-key
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    {{- toYaml $ar.accountKey.externalSecret.storeRef | nindent 4 }}
+  target:
+    name: artifact-storage-key
+  data:
+    - secretKey: account-access-key
+      remoteRef:
+        key: {{ $ar.accountKey.externalSecret.key }}
+        {{- with $ar.accountKey.externalSecret.property }}
+        property: {{ . }}
+        {{- end }}
+{{- end }}
+{{- end }}

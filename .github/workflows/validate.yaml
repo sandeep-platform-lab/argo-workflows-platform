@@ -1,0 +1,24 @@
+name: validate
+on:
+  pull_request:
+  push:
+    branches: [main, release/prod]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4        # TODO(platform): align with the Helm version bundled in your Argo CD
+      - name: Install kubeconform and kyverno CLI
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin kubeconform
+          curl -sSL https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz | tar xz -C /usr/local/bin kyverno
+      - name: Validate charts, tenants and policies
+        run: scripts/validate.sh
+      - name: No placeholders on the prod branch
+        if: github.ref == 'refs/heads/release/prod'
+        run: scripts/list-placeholders.sh --strict

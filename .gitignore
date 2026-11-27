@@ -1,0 +1,4 @@
+.build/
+platform/argo-workflows/charts/
+platform/policies/tests/.rendered/
+.DS_Store

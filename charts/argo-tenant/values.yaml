@@ -1,0 +1,123 @@
+# =============================================================================
+# argo-tenant chart defaults.
+#  - "global.*" is injected by the ApplicationSet (do not set in tenant files).
+#  - "platformDefaults.*" is platform policy; tenants must not override it
+#    (CODEOWNERS + review enforce this).
+#  - Everything else is set per tenant in tenants/<env>/<tenant>/values.yaml
+# =============================================================================
+global:
+  environment: dev
+  namespacePrefix: awf-
+  argocdNamespace: argocd
+  destinationServer: https://kubernetes.default.svc
+  argoWorkflowsNamespace: argo
+
+platformDefaults:
+  # Repo URL prefixes a tenant workloads Application may point to.
+  allowedRepoPrefixes:
+    - <TENANT_REPO_URL_PREFIX>     # e.g. https://dev.azure.com/<org>/  or  https://github.com/<org>/
+  # Kubernetes API endpoints workflow pods must reach (executor reports results).
+  # AKS private cluster: private endpoint IP:443. Include the post-DNAT endpoint (kubectl get endpointslice -n default).
+  apiServerEndpoints:
+    - { cidr: <AKS_API_SERVER_CIDR>, port: 443 }
+  # Egress every tenant needs (e.g. private endpoints subnet for Storage / Key Vault / ACR).
+  egressCIDRs:
+    - <PRIVATE_ENDPOINTS_SUBNET_CIDR>
+  # In-cluster shared services every tenant may reach (namespace name + ports).
+  egressNamespaces: []
+  #  - { namespace: shared-services, ports: [{ port: 443, protocol: TCP }] }
+  # Upper bounds the platform accepts in tenant files (validated in templates/_validate.tpl).
+  maxQuota:
+    requestsCpu: 64
+    requestsMemoryGi: 256
+    pods: 500
+  maxParallelism: 50
+
+tenant:
+  name: ""                # injected = directory name under tenants/<env>/
+  displayName: ""
+  owner: ""               # accountable team/manager (DL or email)
+  costCenter: ""
+  contact: ""             # on-call / support channel
+  tier: standard          # standard | critical  (drives priority class, alert routing)
+
+# Entra ID security group object IDs -> SSO personas (UI + API).
+sso:
+  adminGroups: []
+  developerGroups: []
+  viewerGroups: []
+
+# Also grant the same groups kubectl access to the namespace (AKS Entra ID integration).
+kubectlAccess:
+  enabled: true
+
+podSecurity:
+  # restricted is the default; "baseline" requires an approved exception (docs/governance.md).
+  level: restricted
+
+parallelismLimit: 10       # max concurrently running workflows in the namespace
+
+quota:
+  requestsCpu: "8"
+  requestsMemory: 32Gi
+  limitsMemory: 64Gi
+  pods: "100"
+  workflows: "500"         # count/workflows.argoproj.io (live objects incl. completed until TTL)
+  cronWorkflows: "50"
+  persistentVolumeClaims: "10"
+  requestsStorage: 200Gi
+
+limitRange:
+  defaultRequest: { cpu: 100m, memory: 128Mi }
+  default: { memory: 512Mi }
+  max: { cpu: "8", memory: 32Gi }
+
+# Azure Workload Identity for workflow pods (user-assigned MI federated to <ns>/wf-executor).
+workloadIdentity:
+  enabled: true
+  clientId: ""
+
+# Extra workflow service accounts (must start with "wf-"), e.g. one per job family with a different MI.
+extraWorkflowServiceAccounts: []
+#  - name: wf-reporting
+#    clientId: <MI_CLIENT_ID>
+
+# Default artifact repository (Azure Blob, credentials via workload identity - no keys).
+artifactRepository:
+  enabled: true
+  storageAccount: ""       # account name -> https://<name>.blob.core.windows.net
+  endpoint: ""             # override the endpoint (e.g. Azurite in the lab); takes precedence over storageAccount
+  container: argo-artifacts
+  archiveLogs: true
+  # Default auth = workload identity (useSDKCreds). Alternative: account key synced by ESO (lab/Azurite only).
+  accountKey:
+    externalSecret:
+      enabled: false
+      storeRef: { kind: ClusterSecretStore, name: "" }
+      key: ""
+      property: 
+
+# ESO SecretStore pointing at the tenant's own Key Vault.
+secretStore:
+  enabled: false
+  vaultUrl: ""             # https://<kv-name>.vault.azure.net
+  clientId: ""             # defaults to workloadIdentity.clientId
+
+networkPolicy:
+  enabled: true
+  # Additional egress destinations specific to this tenant (on-prem ranges, APIs, DBs).
+  egress: []
+  #  - cidr: 10.20.0.0/16
+  #    ports: [{ port: 1433, protocol: TCP }]
+
+# Machine identity for CI pipelines submitting workflows through the Argo Server API.
+ci:
+  enabled: true
+
+# Tenant workflow definitions delivered by Argo CD from the tenant's own repo.
+gitops:
+  enabled: false
+  repoURL: ""
+  targetRevision: main
+  path: argo-workflows
+  autoSync: true

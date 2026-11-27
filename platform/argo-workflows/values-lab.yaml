@@ -1,0 +1,79 @@
+# =============================================================================
+# LAB overlay - local k3d cluster. Differences from AKS are deliberate and listed in docs/lab.md:
+#   images from quay.io (no ACR) · Kubernetes-backed secret store instead of Key Vault ·
+#   in-cluster Postgres · Traefik ingress on http://argo-workflows.localhost:8080 · no cert-manager.
+# Entra IDs below are identifiers, not secrets (the client secret lives only in the cluster).
+# =============================================================================
+platform:
+  environment: lab
+  hostname: argo-workflows.localhost
+  externalSecrets:
+    secretStoreRef: { kind: ClusterSecretStore, name: lab-secret-store }
+    remoteProperty: value
+    sso:
+      clientIdKey: argo-sso-client-id
+      clientSecretKey: argo-sso-client-secret
+    archive:
+      usernameKey: argo-db-username
+      passwordKey: argo-db-password
+  ssoRbac:
+    platformAdminGroups: [5ba777f0-7e42-4602-8321-8a6db2ecba77]
+    platformSupportGroups: [18fdc155-a9d9-448a-a20e-6262f0466939]
+  clusterWorkflowTemplates:
+    utilityImage: docker.io/curlimages/curl:8.16.0
+  networkPolicy:
+    ingressControllerNamespaceSelector:
+      kubernetes.io/metadata.name: kube-system     # k3s Traefik
+    monitoringNamespaceSelector:
+      kubernetes.io/metadata.name: monitoring
+  monitoring:
+    prometheusRules:
+      labels:
+        release: kps
+
+argo-workflows:
+  crds:
+    upgradeJob:
+      image:
+        registry: quay.io
+  controller:
+    image:
+      registry: quay.io
+    replicas: 1
+    parallelism: 50
+    namespaceParallelism: 5
+    persistence:
+      archiveTTL: 7d
+      postgresql:
+        host: argo-postgres.lab-awf-services.svc
+        ssl: false
+        sslMode: disable
+    serviceMonitor:
+      additionalLabels:
+        release: kps
+    links:
+      - name: Grafana
+        scope: workflow
+        url: http://grafana.localhost:8080
+    priorityClassName: ""
+    logging:
+      level: info
+  executor:
+    image:
+      registry: quay.io
+  server:
+    image:
+      registry: quay.io
+    autoscaling:
+      enabled: false
+    replicas: 1
+    pdb:
+      enabled: false
+    sso:
+      issuer: https://login.microsoftonline.com/ec5ecfbf-2797-4fbb-9cfc-77f0b4c6737e/v2.0
+      redirectUrl: http://argo-workflows.localhost:8080/oauth2/callback
+    ingress:
+      ingressClassName: traefik
+      hosts: [argo-workflows.localhost]
+      tls: []
+    priorityClassName: ""

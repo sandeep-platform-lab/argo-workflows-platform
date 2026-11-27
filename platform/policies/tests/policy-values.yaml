@@ -1,0 +1,5 @@
+# Values used to render policies for tests (concrete registry instead of placeholders).
+failureAction: Enforce
+allowedRegistries:
+  - myacr.azurecr.io/
+maxActiveDeadlineSeconds: 86400

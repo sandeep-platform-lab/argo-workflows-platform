@@ -1,0 +1,58 @@
+# On-prem equivalent:  0 2 * * *  /opt/etl/run.sh --date=$(date -d yesterday +%F)
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: nightly-etl
+  namespace: awf-team-alpha
+  labels:
+    app.kubernetes.io/name: nightly-etl
+spec:
+  entrypoint: main
+  # serviceAccountName omitted -> platform default "wf-executor" (workload identity enabled)
+  activeDeadlineSeconds: 7200
+  ttlStrategy:
+    secondsAfterSuccess: 3600
+  arguments:
+    parameters:
+      - name: run-date
+        value: "{{=sprig.date('2006-01-02', sprig.dateModify('-24h', sprig.now()))}}"
+  onExit: notify
+  templates:
+    - name: main
+      dag:
+        tasks:
+          - name: extract
+            templateRef: { name: platform-container-job, template: run, clusterScope: true }
+            arguments:
+              parameters:
+                - { name: image, value: "<TENANT_ACR_LOGIN_SERVER>/team-alpha/etl:1.4.2" }
+                - { name: command, value: "python -m etl.extract --date {{workflow.parameters.run-date}} --out /tmp/out" }
+                - { name: cpu, value: "1" }
+                - { name: memory, value: 2Gi }
+          - name: transform-load
+            depends: extract
+            template: transform-load
+    - name: transform-load
+      retryStrategy:
+        limit: "2"
+        retryPolicy: OnFailure
+      container:
+        image: <TENANT_ACR_LOGIN_SERVER>/team-alpha/etl:1.4.2
+        command: [python, -m, etl.load]
+        args: ["--date", "{{workflow.parameters.run-date}}"]
+        env:
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef: { name: etl-db, key: password }
+        resources:
+          requests: { cpu: "1", memory: 2Gi }
+          limits: { memory: 2Gi }
+      outputs:
+        artifacts:
+          - name: report
+            path: /tmp/report.csv
+            optional: true          # stored in the tenant's Azure Blob container automatically
+    - name: notify
+      steps:
+        - - name: notify
+            templateRef: { name: platform-exit-notify, template: notify, clusterScope: true }

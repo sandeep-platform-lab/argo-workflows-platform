@@ -1,0 +1,28 @@
+platform:
+  environment: dev
+  hostname: <ARGO_WORKFLOWS_HOSTNAME_DEV>
+
+argo-workflows:
+  controller:
+    parallelism: 100
+    namespaceParallelism: 10
+    persistence:
+      archiveTTL: 7d
+      postgresql:
+        host: <POSTGRES_HOST_DEV>
+    logging:
+      level: debug
+  server:
+    replicas: 2
+    autoscaling:
+      maxReplicas: 3
+    sso:
+      issuer: https://login.microsoftonline.com/<ENTRA_TENANT_ID>/v2.0
+      redirectUrl: https://<ARGO_WORKFLOWS_HOSTNAME_DEV>/oauth2/callback
+    ingress:
+      annotations:
+        cert-manager.io/cluster-issuer: <CLUSTER_ISSUER_NAME>
+      hosts: [<ARGO_WORKFLOWS_HOSTNAME_DEV>]
+      tls:
+        - secretName: argo-workflows-server-tls
+          hosts: [<ARGO_WORKFLOWS_HOSTNAME_DEV>]

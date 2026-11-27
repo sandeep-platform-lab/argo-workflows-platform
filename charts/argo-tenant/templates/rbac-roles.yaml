@@ -1,0 +1,104 @@
+{{- $ns := include "tenant.namespace" . }}
+# ---------------------------------------------------------------------------
+# Tenant personas. Bound to SSO ServiceAccounts (UI/API) and optionally to
+# Entra groups directly (kubectl). No Secret access except the CI token for admins.
+# ---------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: awf-viewer
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows, workflowtemplates, cronworkflows, workfloweventbindings, workflowtaskresults, workflowartifactgctasks]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: awf-developer
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtemplates, workfloweventbindings, workflowtaskresults]
+    verbs: [get, list, watch]
+  # submit / resubmit / retry / stop / terminate / delete runs
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # suspend / resume schedules (definitions come from Git)
+  - apiGroups: [argoproj.io]
+    resources: [cronworkflows]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: awf-admin
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows, workflowtemplates, cronworkflows, workfloweventbindings]
+    verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, configmaps]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  {{- if .Values.ci.enabled }}
+  # Tenant admins can retrieve the CI token to store it in their pipeline secret store.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [ci-submitter.service-account-token]
+    verbs: [get]
+  {{- end }}
+---
+# Minimum for the emissary executor (https://argo-workflows.readthedocs.io/en/latest/workflow-rbac/).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: awf-executor
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+{{- if .Values.ci.enabled }}
+---
+# CI pipelines: submit runs (typically from WorkflowTemplates) and follow them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: awf-ci-submitter
+  namespace: {{ $ns }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [create, get, list, watch]
+  - apiGroups: [argoproj.io]
+    resources: [workflowtemplates, cronworkflows]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+{{- end }}

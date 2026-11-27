@@ -1,0 +1,25 @@
+# Platform-owned tenant defaults for the LAB (k3d) environment.
+global:
+  environment: lab
+platformDefaults:
+  allowedRepoPrefixes:
+    - https://github.com/sandeep-platform-lab/
+  # k3d: kubernetes Service 10.43.0.1:443 -> DNAT to the server node 172.18.0.4:6443.
+  apiServerEndpoints:
+    - { cidr: 10.43.0.1/32, port: 443 }
+    - { cidr: 172.18.0.4/32, port: 6443 }
+  egressCIDRs: []
+  egressNamespaces:
+    - namespace: lab-awf-services        # Azurite (Blob emulator)
+      ports: [{ port: 10000, protocol: TCP }]
+# No workload identity on k3d -> artifacts use the emulator account key via ESO.
+workloadIdentity:
+  enabled: false
+artifactRepository:
+  endpoint: http://azurite.lab-awf-services.svc:10000/devstoreaccount1
+  accountKey:
+    externalSecret:
+      enabled: true
+      storeRef: { kind: ClusterSecretStore, name: lab-secret-store }
+      key: azurite-account-key
+      property: value

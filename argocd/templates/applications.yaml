@@ -1,0 +1,65 @@
+{{- if .Values.components.argoWorkflows }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform-argo-workflows
+  source:
+    repoURL: {{ .Values.platformRepo.url }}
+    targetRevision: {{ .Values.platformRepo.targetRevision }}
+    path: platform/argo-workflows
+    helm:
+      releaseName: argo-workflows
+      valueFiles:
+        - values.yaml
+        - values-{{ .Values.environment }}.yaml
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: {{ .Values.argoWorkflowsNamespace }}
+  syncPolicy:
+    {{- include "gitops.syncPolicy" . | nindent 4 }}
+  ignoreDifferences:
+    # CRDs are large; the API server adds defaults that would otherwise show as drift.
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      jqPathExpressions:
+        - .spec.conversion
+---
+{{- end }}
+{{- if .Values.components.policies }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-workflows-policies
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform-argo-workflows
+  source:
+    repoURL: {{ .Values.platformRepo.url }}
+    targetRevision: {{ .Values.platformRepo.targetRevision }}
+    path: platform/policies
+    helm:
+      releaseName: argo-workflows-policies
+      valueFiles:
+        - values.yaml
+        - values-{{ .Values.environment }}.yaml
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: {{ .Values.argoWorkflowsNamespace }}
+  syncPolicy:
+    {{- include "gitops.syncPolicy" . | nindent 4 }}
+{{- end }}

@@ -1,0 +1,2 @@
+failureAction: Enforce
+maxActiveDeadlineSeconds: 86400

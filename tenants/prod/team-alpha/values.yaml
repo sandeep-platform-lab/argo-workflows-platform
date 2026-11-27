@@ -1,0 +1,47 @@
+# Team Alpha production. Promoted from dev via PR (requires platform + tenant approval).
+tenant:
+  displayName: Team Alpha - Finance ETL
+  owner: team-alpha-leads@example.com
+  costCenter: CC-1001
+  contact: "#team-alpha-support"
+  tier: critical
+
+sso:
+  adminGroups: [<TEAM_ALPHA_ADMIN_GROUP_OBJECT_ID>]
+  developerGroups: [<TEAM_ALPHA_DEV_GROUP_OBJECT_ID>]
+  viewerGroups: [<TEAM_ALPHA_VIEW_GROUP_OBJECT_ID>]
+
+# Prod: operate through the Argo UI/API (audited); no direct kubectl for humans.
+kubectlAccess:
+  enabled: false
+
+parallelismLimit: 20
+
+quota:
+  requestsCpu: "16"
+  requestsMemory: 64Gi
+  limitsMemory: 128Gi
+  pods: "200"
+
+workloadIdentity:
+  enabled: true
+  clientId: <TEAM_ALPHA_PROD_MI_CLIENT_ID>
+
+artifactRepository:
+  enabled: true
+  storageAccount: <TEAM_ALPHA_PROD_STORAGE_ACCOUNT>
+
+secretStore:
+  enabled: true
+  vaultUrl: https://<TEAM_ALPHA_PROD_KEYVAULT>.vault.azure.net
+
+networkPolicy:
+  egress:
+    - cidr: <TEAM_ALPHA_ONPREM_DB_CIDR>
+      ports: [{ port: 1433, protocol: TCP }]
+
+gitops:
+  enabled: true
+  repoURL: <TENANT_REPO_URL_PREFIX>team-alpha-jobs.git
+  targetRevision: release/prod
+  path: argo-workflows/prod

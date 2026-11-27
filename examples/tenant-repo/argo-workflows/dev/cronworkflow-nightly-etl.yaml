@@ -1,0 +1,18 @@
+# Argo Workflows v4: "schedule" was removed - use the "schedules" list.
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: nightly-etl
+  namespace: awf-team-alpha
+spec:
+  schedules:
+    - "0 2 * * *"
+  timezone: Europe/Amsterdam
+  concurrencyPolicy: Forbid          # never overlap runs (typical on-prem cron expectation)
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  workflowSpec:
+    # Required in prod (controller workflowRestrictions.templateReferencing=Strict).
+    workflowTemplateRef:
+      name: nightly-etl

@@ -1,0 +1,32 @@
+platform:
+  environment: prod
+  hostname: <ARGO_WORKFLOWS_HOSTNAME_PROD>
+
+argo-workflows:
+  controller:
+    parallelism: 500
+    namespaceParallelism: 20
+    # Prod: only templated submissions (tenant WorkflowTemplates / platform CWFTs).
+    workflowRestrictions:
+      templateReferencing: Strict
+    persistence:
+      archiveTTL: 90d
+      postgresql:
+        host: <POSTGRES_HOST_PROD>
+    resources:
+      requests: { cpu: 500m, memory: 1Gi }
+      limits: { memory: 4Gi }
+  server:
+    autoscaling:
+      minReplicas: 3
+      maxReplicas: 6
+    sso:
+      issuer: https://login.microsoftonline.com/<ENTRA_TENANT_ID>/v2.0
+      redirectUrl: https://<ARGO_WORKFLOWS_HOSTNAME_PROD>/oauth2/callback
+    ingress:
+      annotations:
+        cert-manager.io/cluster-issuer: <CLUSTER_ISSUER_NAME>
+      hosts: [<ARGO_WORKFLOWS_HOSTNAME_PROD>]
+      tls:
+        - secretName: argo-workflows-server-tls
+          hosts: [<ARGO_WORKFLOWS_HOSTNAME_PROD>]

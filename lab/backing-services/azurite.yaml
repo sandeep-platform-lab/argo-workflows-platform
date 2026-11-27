@@ -1,0 +1,68 @@
+# LAB ONLY: stand-in for Azure Blob Storage (tenant artifact repositories).
+# Single emulator account "devstoreaccount1"; one container per tenant.
+apiVersion: v1
+kind: Service
+metadata:
+  name: azurite
+  namespace: lab-awf-services
+spec:
+  selector: { app: azurite }
+  ports: [{ name: blob, port: 10000, targetPort: 10000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: azurite
+  namespace: lab-awf-services
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: azurite }
+  template:
+    metadata:
+      labels: { app: azurite }
+    spec:
+      containers:
+        - name: azurite
+          image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+          command: [azurite-blob, --blobHost, 0.0.0.0, --blobPort, "10000", --location, /data, --loose, --skipApiVersionCheck]
+          ports: [{ containerPort: 10000 }]
+          readinessProbe:
+            tcpSocket: { port: 10000 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+# Creates the tenant containers after every sync (idempotent). In Azure this is IaC.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: azurite-create-containers
+  namespace: lab-awf-services
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create
+          image: mcr.microsoft.com/azure-cli:2.79.0
+          env:
+            - name: AZURE_STORAGE_CONNECTION_STRING
+              value: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite.lab-awf-services.svc:10000/devstoreaccount1;"
+          command: [/bin/sh, -c]
+          args:
+            - |
+              set -e
+              for c in team-alpha-artifacts team-beta-artifacts; do
+                az storage container create --name "$c" --only-show-errors -o none
+                echo "container $c ready"
+              done

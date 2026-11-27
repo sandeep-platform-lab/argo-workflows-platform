@@ -1,0 +1,88 @@
+# Project for the platform components. Allowed to manage cluster-scoped resources
+# (CRDs, ClusterRoles, ClusterWorkflowTemplates, Kyverno ClusterPolicies).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-argo-workflows
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Shared Argo Workflows service - platform owned components
+  sourceRepos:
+    - {{ .Values.platformRepo.url }}
+  destinations:
+    - server: {{ .Values.destination.server }}
+      namespace: {{ .Values.argoWorkflowsNamespace }}
+    # Kyverno ClusterPolicies are cluster scoped; namespace "" covers them.
+    - server: {{ .Values.destination.server }}
+      namespace: ""
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+    - group: argoproj.io
+      kind: ClusterWorkflowTemplate
+    - group: kyverno.io
+      kind: ClusterPolicy
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+  roles:
+    - name: platform-admin
+      description: Platform engineering
+      policies:
+        - p, proj:platform-argo-workflows:platform-admin, applications, *, platform-argo-workflows/*, allow
+      groups:
+        {{- toYaml .Values.platformAdminGroups | nindent 8 }}
+---
+# Project for tenant scaffolding generated from tenants/<env>/*/values.yaml.
+# May create Namespaces and namespaced guard-rails in awf-* namespaces, plus the
+# tenant's own AppProject/Application objects in the Argo CD namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: argo-workflows-tenancy
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Shared Argo Workflows service - tenant namespace scaffolding
+  sourceRepos:
+    - {{ .Values.platformRepo.url }}
+  destinations:
+    - server: {{ .Values.destination.server }}
+      namespace: {{ printf "%s*" .Values.tenantNamespacePrefix | quote }}
+    - server: {{ .Values.destination.server }}
+      namespace: {{ .Values.argocdNamespace }}
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - { group: "", kind: ServiceAccount }
+    - { group: "", kind: Secret }
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: LimitRange }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: external-secrets.io, kind: SecretStore }
+    - { group: external-secrets.io, kind: ExternalSecret }
+    - { group: argoproj.io, kind: AppProject }
+    - { group: argoproj.io, kind: Application }
+  roles:
+    - name: platform-admin
+      policies:
+        - p, proj:argo-workflows-tenancy:platform-admin, applications, *, argo-workflows-tenancy/*, allow
+      groups:
+        {{- toYaml .Values.platformAdminGroups | nindent 8 }}

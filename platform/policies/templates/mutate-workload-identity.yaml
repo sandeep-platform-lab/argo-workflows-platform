@@ -1,0 +1,31 @@
+{{- if .Values.workloadIdentity.enabled }}
+# Azure Workload Identity only injects tokens into pods labelled azure.workload.identity/use=true.
+# Adding it to Workflow.spec.podMetadata (instead of mutating Pods) is deterministic and
+# independent of webhook ordering. Workflows created from CronWorkflows are covered too.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: awf-add-workload-identity-label
+  labels:
+    {{- include "policies.labels" . | nindent 4 }}
+  annotations:
+    {{- include "policies.annotations" (dict "subject" "Workflow" "description" "Adds the Azure Workload Identity pod label to workflows in namespaces that opted in.") | nindent 4 }}
+spec:
+  rules:
+    - name: add-wi-pod-label
+      match:
+        any:
+          - resources:
+              kinds: [argoproj.io/v1alpha1/Workflow]
+              operations: [CREATE]
+              namespaceSelector:
+                matchLabels:
+                  {{- toYaml .Values.tenantNamespaceSelector.matchLabels | nindent 18 }}
+                  {{ .Values.workloadIdentity.namespaceLabel }}: "enabled"
+      mutate:
+        patchStrategicMerge:
+          spec:
+            podMetadata:
+              labels:
+                azure.workload.identity/use: "true"
+{{- end }}

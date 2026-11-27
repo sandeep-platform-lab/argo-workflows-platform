@@ -1,0 +1,59 @@
+# Lab version of the migrated on-prem job: extract -> transform -> load, passing an artifact
+# through the tenant artifact repository (Azurite in the lab, Azure Blob in AKS).
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: nightly-etl
+  namespace: awf-team-alpha
+spec:
+  entrypoint: main
+  activeDeadlineSeconds: 1800
+  arguments:
+    parameters:
+      - name: run-date
+        value: "{{=sprig.date('2006-01-02', sprig.now())}}"
+  templates:
+    - name: main
+      dag:
+        tasks:
+          - name: extract
+            template: extract
+          - name: transform
+            depends: extract
+            templateRef: { name: platform-container-job, template: run, clusterScope: true }
+            arguments:
+              parameters:
+                - { name: image, value: docker.io/library/busybox:1.37.0 }
+                - { name: command, value: "echo transforming data for {{workflow.parameters.run-date}}; sleep 5" }
+                - { name: cpu, value: 100m }
+                - { name: memory, value: 64Mi }
+          - name: load
+            depends: transform
+            template: load
+            arguments:
+              artifacts:
+                - { name: data, from: "{{tasks.extract.outputs.artifacts.data}}" }
+    - name: extract
+      container:
+        image: docker.io/library/busybox:1.37.0
+        command: [/bin/sh, -c]
+        args: ["mkdir -p /tmp/out && seq 1 100 > /tmp/out/rows.csv && echo extracted 100 rows"]
+        resources:
+          requests: { cpu: 50m, memory: 32Mi }
+          limits: { memory: 64Mi }
+        volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+      outputs:
+        artifacts:
+          - { name: data, path: /tmp/out/rows.csv }
+    - name: load
+      inputs:
+        artifacts:
+          - { name: data, path: /tmp/in/rows.csv }
+      container:
+        image: docker.io/library/busybox:1.37.0
+        command: [/bin/sh, -c]
+        args: ["echo loading $(wc -l < /tmp/in/rows.csv) rows"]
+        resources:
+          requests: { cpu: 50m, memory: 32Mi }
+          limits: { memory: 64Mi }

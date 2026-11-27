@@ -1,0 +1,77 @@
+{{- if .Values.gitops.enabled }}
+{{- $ns := include "tenant.namespace" . }}
+{{- $proj := printf "awf-%s" .Values.tenant.name }}
+# Scoped Argo CD project: the tenant can deliver ONLY Argo Workflow definitions (and
+# config/secrets references) into ONLY its own namespace, from ONLY its own repo.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ $proj }}
+  namespace: {{ .Values.global.argocdNamespace }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+spec:
+  description: {{ printf "Argo Workflows definitions for tenant %s" .Values.tenant.name | quote }}
+  sourceRepos:
+    - {{ .Values.gitops.repoURL }}
+  destinations:
+    - server: {{ .Values.global.destinationServer }}
+      namespace: {{ $ns }}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: argoproj.io, kind: WorkflowTemplate }
+    - { group: argoproj.io, kind: CronWorkflow }
+    - { group: argoproj.io, kind: WorkflowEventBinding }
+    - { group: "", kind: ConfigMap }
+    {{- if .Values.secretStore.enabled }}
+    - { group: external-secrets.io, kind: ExternalSecret }
+    {{- end }}
+  # The tenant's workflows/pods are created at runtime, not by Argo CD; don't show them as orphans.
+  orphanedResources:
+    warn: false
+  roles:
+    - name: tenant-admin
+      description: Sync and manage the tenant workloads application
+      policies:
+        - {{ printf "p, proj:%s:tenant-admin, applications, *, %s/*, allow" $proj $proj }}
+      groups:
+        {{- toYaml .Values.sso.adminGroups | nindent 8 }}
+    {{- with (concat .Values.sso.developerGroups .Values.sso.viewerGroups) }}
+    - name: tenant-read
+      description: Read-only view of the tenant workloads application
+      policies:
+        - {{ printf "p, proj:%s:tenant-read, applications, get, %s/*, allow" $proj $proj }}
+      groups:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ printf "%s-workloads" $proj }}
+  namespace: {{ .Values.global.argocdNamespace }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ $proj }}
+  source:
+    repoURL: {{ .Values.gitops.repoURL }}
+    targetRevision: {{ .Values.gitops.targetRevision }}
+    path: {{ .Values.gitops.path }}
+  destination:
+    server: {{ .Values.global.destinationServer }}
+    namespace: {{ $ns }}
+  syncPolicy:
+    {{- if .Values.gitops.autoSync }}
+    automated:
+      prune: true
+      selfHeal: true
+    {{- end }}
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+{{- end }}

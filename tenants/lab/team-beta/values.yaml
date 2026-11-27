@@ -1,0 +1,18 @@
+# LAB tenant: no GitOps repo (UI/CLI only) - used to prove isolation from team-alpha.
+tenant:
+  displayName: Team Beta - Reporting (lab)
+  owner: team-beta@example.com
+  costCenter: CC-2002
+  contact: "#team-beta"
+sso:
+  adminGroups: [7613fbb8-ce61-4eed-b337-75387f81e063]
+  developerGroups: [e9a3cb19-4a5a-4880-987e-eb09b07da0b6]
+parallelismLimit: 2
+quota:
+  requestsCpu: "2"
+  requestsMemory: 4Gi
+  limitsMemory: 8Gi
+  pods: "20"
+artifactRepository:
+  enabled: true
+  container: team-beta-artifacts

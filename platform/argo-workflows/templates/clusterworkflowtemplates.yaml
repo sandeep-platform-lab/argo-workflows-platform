@@ -1,0 +1,6 @@
+{{- if .Values.platform.clusterWorkflowTemplates.enabled }}
+{{- range $path, $_ := .Files.Glob "files/cluster-workflow-templates/*.yaml" }}
+---
+{{ $.Files.Get $path | replace "__UTILITY_IMAGE__" $.Values.platform.clusterWorkflowTemplates.utilityImage }}
+{{- end }}
+{{- end }}

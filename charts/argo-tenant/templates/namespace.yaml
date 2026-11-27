@@ -1,0 +1,24 @@
+{{- include "tenant.validate" . }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "tenant.namespace" . }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+    platform.example.com/argo-workflows-tenant: "true"
+    platform.example.com/cost-center: {{ .Values.tenant.costCenter | quote }}
+    platform.example.com/owner: {{ .Values.tenant.owner | replace "@" "_at_" | trunc 63 | quote }}
+    platform.example.com/tier: {{ .Values.tenant.tier }}
+    platform.example.com/workload-identity: {{ ternary "enabled" "disabled" .Values.workloadIdentity.enabled }}
+    # Per-namespace override of the controller's namespaceParallelism.
+    workflows.argoproj.io/parallelism-limit: {{ .Values.parallelismLimit | quote }}
+    pod-security.kubernetes.io/enforce: {{ .Values.podSecurity.level }}
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+    # Namespaces are never deleted by a sync/prune. Offboarding is an explicit runbook step.
+    argocd.argoproj.io/sync-options: Delete=false
+    platform.example.com/display-name: {{ .Values.tenant.displayName | default .Values.tenant.name | quote }}
+    platform.example.com/owner: {{ .Values.tenant.owner | quote }}
+    platform.example.com/contact: {{ .Values.tenant.contact | quote }}

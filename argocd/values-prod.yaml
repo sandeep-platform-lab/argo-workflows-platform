@@ -1,0 +1,17 @@
+environment: prod
+destination:
+  server: <AKS_PROD_API_SERVER_URL>
+platformRepo:
+  # Prod tracks a release tag/branch; promotion = moving this ref via PR.
+  targetRevision: release/prod
+syncPolicy:
+  automated:
+    prune: false   # prune manually in prod after review
+    selfHeal: true
+  syncOptions:
+    - ServerSideApply=true
+    - CreateNamespace=false
+    - SkipDryRunOnMissingResource=true
+  retry:
+    limit: 5
+    backoff: { duration: 30s, factor: 2, maxDuration: 10m }

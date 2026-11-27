@@ -1,0 +1,66 @@
+{{- if .Values.components.tenants }}
+# One Application per tenant per environment, generated from
+#   tenants/<env>/<tenant>/values.yaml
+# Adding a directory = onboarding; deleting it = offboarding (prune in dev, manual in prod).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: argo-workflows-tenants
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    {{- include "gitops.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: {{ .Values.platformRepo.url }}
+        revision: {{ .Values.platformRepo.targetRevision }}
+        files:
+          - path: tenants/{{ .Values.environment }}/*/values.yaml
+  # Never let a bad generator run delete tenants.
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: {{ printf "awf-tenant-{{ .path.basename }}" | quote }}
+      labels:
+        {{- include "gitops.labels" . | nindent 8 }}
+        platform.example.com/tenant: {{ printf "{{ .path.basename }}" | quote }}
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: argo-workflows-tenancy
+      sources:
+        - repoURL: {{ .Values.platformRepo.url }}
+          targetRevision: {{ .Values.platformRepo.targetRevision }}
+          path: charts/argo-tenant
+          helm:
+            releaseName: {{ printf "{{ .path.basename }}" | quote }}
+            valueFiles:
+              - {{ printf "values-%s.yaml" .Values.environment | quote }}
+              - {{ printf "$values/tenants/%s/{{ .path.basename }}/values.yaml" .Values.environment | quote }}
+            parameters:
+              - name: tenant.name
+                value: {{ printf "{{ .path.basename }}" | quote }}
+              - name: global.environment
+                value: {{ .Values.environment | quote }}
+              - name: global.namespacePrefix
+                value: {{ .Values.tenantNamespacePrefix | quote }}
+              - name: global.argocdNamespace
+                value: {{ .Values.argocdNamespace | quote }}
+              - name: global.destinationServer
+                value: {{ .Values.destination.server | quote }}
+              - name: global.argoWorkflowsNamespace
+                value: {{ .Values.argoWorkflowsNamespace | quote }}
+        - repoURL: {{ .Values.platformRepo.url }}
+          targetRevision: {{ .Values.platformRepo.targetRevision }}
+          ref: values
+      destination:
+        server: {{ .Values.destination.server }}
+        namespace: {{ printf "%s{{ .path.basename }}" .Values.tenantNamespacePrefix | quote }}
+      syncPolicy:
+        {{- include "gitops.syncPolicy" . | nindent 8 }}
+{{- end }}
