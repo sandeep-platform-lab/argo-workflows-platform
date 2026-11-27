@@ -8,6 +8,8 @@ metadata:
     {{- include "gitops.labels" . | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "0"
+    # Compare against API-server-defaulted objects (CRDs, webhooks add defaults).
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -44,6 +46,8 @@ metadata:
     {{- include "gitops.labels" . | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+    # Kyverno defaults fields on ClusterPolicies (allowExistingViolations, ...): diff server-side.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
