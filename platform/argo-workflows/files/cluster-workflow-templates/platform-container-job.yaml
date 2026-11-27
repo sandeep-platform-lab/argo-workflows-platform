@@ -1,6 +1,7 @@
-# Paved-road job runner: one container, retries, sane resources, exit notification hook.
+# Paved-road job runner: one container, retries, fixed size presets.
+# Resource quantities cannot be templated (the full CRDs validate them), hence one template per size.
 # Usage from a tenant WorkflowTemplate:
-#   templateRef: { name: platform-container-job, template: run, clusterScope: true }
+#   templateRef: { name: platform-container-job, template: run-small|run|run-large, clusterScope: true }
 apiVersion: argoproj.io/v1alpha1
 kind: ClusterWorkflowTemplate
 metadata:
@@ -10,23 +11,20 @@ metadata:
   annotations:
     workflows.argoproj.io/description: >-
       Runs a shell command in a container image from an approved registry with retries
-      and platform defaults. Owned by Platform Engineering.
+      and platform size presets (run-small, run, run-large). Owned by Platform Engineering.
     workflows.argoproj.io/maintainer: platform-engineering
     workflows.argoproj.io/version: ">= 4.1.0"
 spec:
   entrypoint: run
   templates:
-    - name: run
+    - name: run-small
+      # Small: 250m CPU / 256Mi
       inputs:
         parameters:
           - name: image
             description: Fully qualified image from an approved registry
           - name: command
             description: Shell command executed with /bin/sh -c
-          - name: cpu
-            default: "500m"
-          - name: memory
-            default: "512Mi"
           - name: retries
             default: "2"
       retryStrategy:
@@ -41,8 +39,53 @@ spec:
         command: [/bin/sh, -c]
         args: ["{{inputs.parameters.command}}"]
         resources:
-          requests:
-            cpu: "{{inputs.parameters.cpu}}"
-            memory: "{{inputs.parameters.memory}}"
-          limits:
-            memory: "{{inputs.parameters.memory}}"
+          requests: { cpu: "250m", memory: 256Mi }
+          limits: { memory: 256Mi }
+    - name: run
+      # Medium (default): 500m CPU / 512Mi
+      inputs:
+        parameters:
+          - name: image
+            description: Fully qualified image from an approved registry
+          - name: command
+            description: Shell command executed with /bin/sh -c
+          - name: retries
+            default: "2"
+      retryStrategy:
+        limit: "{{inputs.parameters.retries}}"
+        retryPolicy: OnError
+        backoff:
+          duration: 30s
+          factor: "2"
+          maxDuration: 30m
+      container:
+        image: "{{inputs.parameters.image}}"
+        command: [/bin/sh, -c]
+        args: ["{{inputs.parameters.command}}"]
+        resources:
+          requests: { cpu: "500m", memory: 512Mi }
+          limits: { memory: 512Mi }
+    - name: run-large
+      # Large: 2 CPU / 4Gi
+      inputs:
+        parameters:
+          - name: image
+            description: Fully qualified image from an approved registry
+          - name: command
+            description: Shell command executed with /bin/sh -c
+          - name: retries
+            default: "2"
+      retryStrategy:
+        limit: "{{inputs.parameters.retries}}"
+        retryPolicy: OnError
+        backoff:
+          duration: 30s
+          factor: "2"
+          maxDuration: 30m
+      container:
+        image: "{{inputs.parameters.image}}"
+        command: [/bin/sh, -c]
+        args: ["{{inputs.parameters.command}}"]
+        resources:
+          requests: { cpu: "2", memory: 4Gi }
+          limits: { memory: 4Gi }

@@ -36,11 +36,13 @@ for env in "${ENVS[@]}"; do
 done
 
 if have kubeconform; then
-  echo "==> kubeconform"
-  kubeconform -strict -summary -ignore-missing-schemas \
-    -schema-location default \
-    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-    "$OUT"/*.yaml examples/tenant-repo/argo-workflows/*/*.yaml
+  KC=(kubeconform -strict -summary -ignore-missing-schemas -schema-location default
+      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
+  echo "==> kubeconform (lab: fully resolved, must pass)"
+  "${KC[@]}" "$OUT"/*-lab*.yaml examples/tenant-repo/argo-workflows/lab/*.yaml
+  echo "==> kubeconform (dev/prod: informational until placeholders are filled)"
+  "${KC[@]}" "$OUT"/*-dev*.yaml "$OUT"/*-prod*.yaml examples/tenant-repo/argo-workflows/dev/*.yaml \
+    || echo "WARN: dev/prod schema findings above (expected while <PLACEHOLDERS> remain)"
 else
   echo "WARN: kubeconform not installed - schema validation skipped"
 fi

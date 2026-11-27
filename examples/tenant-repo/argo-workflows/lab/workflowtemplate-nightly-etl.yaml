@@ -20,13 +20,11 @@ spec:
             template: extract
           - name: transform
             depends: extract
-            templateRef: { name: platform-container-job, template: run, clusterScope: true }
+            templateRef: { name: platform-container-job, template: run-small, clusterScope: true }
             arguments:
               parameters:
                 - { name: image, value: docker.io/library/busybox:1.37.0 }
                 - { name: command, value: "echo transforming data for {{workflow.parameters.run-date}}; sleep 5" }
-                - { name: cpu, value: 100m }
-                - { name: memory, value: 64Mi }
           - name: load
             depends: transform
             template: load

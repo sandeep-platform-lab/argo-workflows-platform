@@ -22,13 +22,11 @@ spec:
       dag:
         tasks:
           - name: extract
-            templateRef: { name: platform-container-job, template: run, clusterScope: true }
+            templateRef: { name: platform-container-job, template: run-large, clusterScope: true }
             arguments:
               parameters:
                 - { name: image, value: "<TENANT_ACR_LOGIN_SERVER>/team-alpha/etl:1.4.2" }
                 - { name: command, value: "python -m etl.extract --date {{workflow.parameters.run-date}} --out /tmp/out" }
-                - { name: cpu, value: "1" }
-                - { name: memory, value: 2Gi }
           - name: transform-load
             depends: extract
             template: transform-load

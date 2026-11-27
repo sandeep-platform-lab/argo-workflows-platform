@@ -4,6 +4,8 @@ kind: ExternalSecret
 metadata:
   name: postgres-credentials
   namespace: lab-awf-services
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"   # secret must exist before the StatefulSet starts
 spec:
   refreshInterval: 1h
   secretStoreRef: { kind: ClusterSecretStore, name: lab-secret-store }
