@@ -5,6 +5,8 @@ kind: AppProject
 metadata:
   name: platform-argo-workflows
   namespace: {{ .Values.argocdNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"   # projects before the apps that reference them
   labels:
     {{- include "gitops.labels" . | nindent 4 }}
   finalizers:
@@ -51,6 +53,8 @@ kind: AppProject
 metadata:
   name: argo-workflows-tenancy
   namespace: {{ .Values.argocdNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"   # projects before the apps that reference them
   labels:
     {{- include "gitops.labels" . | nindent 4 }}
   finalizers:

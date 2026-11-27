@@ -10,6 +10,8 @@ kind: AppProject
 metadata:
   name: argo-workflows-lab-prereqs
   namespace: {{ .Values.argocdNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"   # projects before the apps that reference them
   labels:
     {{- include "gitops.labels" . | nindent 4 }}
 spec:

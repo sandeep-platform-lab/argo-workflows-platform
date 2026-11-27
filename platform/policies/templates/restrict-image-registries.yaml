@@ -19,8 +19,8 @@ spec:
       validate:
         failureAction: {{ .Values.failureAction }}
         message: >-
-          Image "{{`{{ element.image }}`}}" is not from an approved registry
-          ({{ join ", " .Values.allowedRegistries }}). Mirror it into an approved ACR.
+          All images must come from an approved registry
+          ({{ join ", " .Values.allowedRegistries }}). Mirror the image into an approved ACR.
         foreach:
           - list: "request.object.spec.[initContainers, containers, ephemeralContainers][]"
             deny:

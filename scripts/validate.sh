@@ -10,6 +10,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 echo "==> helm dependency build"
+helm repo add argo https://argoproj.github.io/argo-helm --force-update >/dev/null
 helm dependency build platform/argo-workflows >/dev/null
 
 for env in "${ENVS[@]}"; do
