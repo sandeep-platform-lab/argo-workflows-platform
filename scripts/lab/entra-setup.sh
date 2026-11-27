@@ -9,7 +9,8 @@
 set -euo pipefail
 CTX="${KUBE_CONTEXT:-k3d-lab}"
 APP_NAME="${APP_NAME:-argo-workflows-lab}"
-REDIRECT="${REDIRECT_URL:-http://argo-workflows.localhost:8080/oauth2/callback}"
+# Entra accepts http:// redirects only for host "localhost" (AADSTS500117) -> UI login via port-forward.
+REDIRECT="${REDIRECT_URL:-http://localhost:2746/oauth2/callback}"
 SECRET_NS=lab-secrets
 PERSONAS=(platform-admin platform-support team-alpha-admin team-alpha-dev team-alpha-view team-beta-admin team-beta-dev)
 # The signed-in user is added to this group only, so tenant isolation can be observed in the UI.

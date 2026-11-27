@@ -18,7 +18,7 @@ RBAC and governance as AKS. Only the landing-zone services are replaced by in-cl
 | Workflow archive | Azure PostgreSQL | Postgres StatefulSet in `lab-awf-services` |
 | Artifacts | Azure Blob per tenant + workload identity | Azurite (Blob emulator), container per tenant, account key via ESO |
 | Images | Platform ACR (mirrored) | quay.io / docker.io / mcr.microsoft.com (registry policy lists them) |
-| Ingress / TLS | Shared ingress + cert-manager | Traefik `http://argo-workflows.localhost:8080`, no TLS |
+| Ingress / TLS | Shared ingress + cert-manager (https) | Traefik `http://argo-workflows.localhost:8080` (API/CI); SSO login via port-forward `http://localhost:2746` |
 | Workload identity | Azure WI | disabled |
 
 ```mermaid
@@ -58,7 +58,10 @@ KUBE_CONTEXT=k3d-lab scripts/lab/smoke-test.sh
 
 ## Try it
 
-- UI: <http://argo-workflows.localhost:8080>, **Login** with your Entra account.
+- UI with SSO: `kubectl --context k3d-lab -n argo port-forward svc/argo-workflows-server 2746:2746`, then open
+  <http://localhost:2746> and **Login** with your Entra account. Entra ID allows plain-http redirect URIs only for
+  the exact host `localhost`; with any other host, sign-in fails with *AADSTS500117 (reply uri isn't using a secure scheme)*.
+  `http://argo-workflows.localhost:8080` (Traefik) serves the same UI and API for token/CI access, but SSO login there needs TLS.
   `entra-setup.sh` adds you to `grp-awf-lab-team-alpha-dev` only, so you see `awf-team-alpha`,
   can submit/stop workflows there, and get *forbidden* on `awf-team-beta`.
 - Change persona: add yourself to another group, e.g. platform admin (sees everything):

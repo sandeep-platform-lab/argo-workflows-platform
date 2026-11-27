@@ -1,7 +1,8 @@
 # =============================================================================
 # LAB overlay - local k3d cluster. Differences from AKS are deliberate and listed in docs/lab.md:
 #   images from quay.io (no ACR) · Kubernetes-backed secret store instead of Key Vault ·
-#   in-cluster Postgres · Traefik ingress on http://argo-workflows.localhost:8080 · no cert-manager.
+#   in-cluster Postgres · Traefik ingress on http://argo-workflows.localhost:8080 (API/CI) ·
+#   SSO login via port-forward on http://localhost:2746 · no cert-manager.
 # Entra IDs below are identifiers, not secrets (the client secret lives only in the cluster).
 # =============================================================================
 platform:
@@ -71,7 +72,9 @@ argo-workflows:
       enabled: false
     sso:
       issuer: https://login.microsoftonline.com/ec5ecfbf-2797-4fbb-9cfc-77f0b4c6737e/v2.0
-      redirectUrl: http://argo-workflows.localhost:8080/oauth2/callback
+      # Entra ID allows plain-http redirect URIs only for the exact host "localhost" (AADSTS500117
+      # otherwise), so SSO login in the lab goes through: kubectl -n argo port-forward svc/argo-workflows-server 2746
+      redirectUrl: http://localhost:2746/oauth2/callback
     ingress:
       ingressClassName: traefik
       hosts: [argo-workflows.localhost]
