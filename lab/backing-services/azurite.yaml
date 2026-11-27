@@ -25,7 +25,8 @@ spec:
       containers:
         - name: azurite
           image: mcr.microsoft.com/azure-storage/azurite:3.35.0
-          command: [azurite-blob, --blobHost, 0.0.0.0, --blobPort, "10000", --location, /data, --loose, --skipApiVersionCheck]
+          command: [azurite-blob, --blobHost, 0.0.0.0, --blobPort, "10000", --location, /data, --loose, --skipApiVersionCheck, --disableProductStyleUrl]
+          # --disableProductStyleUrl: with an FQDN host (azurite.<ns>.svc) take the account from the URL path.
           ports: [{ containerPort: 10000 }]
           readinessProbe:
             tcpSocket: { port: 10000 }
