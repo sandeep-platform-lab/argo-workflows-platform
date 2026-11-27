@@ -92,6 +92,8 @@ metadata:
     {{- include "gitops.labels" . | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
+    # StatefulSet volumeClaimTemplates get API defaults (apiVersion/kind/status): diff server-side.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
