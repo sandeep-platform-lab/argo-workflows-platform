@@ -12,6 +12,16 @@ spec:
   selector: { app: azurite }
   ports: [{ name: blob, port: 10000, targetPort: 10000 }]
 ---
+# Persistent so containers/artifacts survive pod restarts (emptyDir lost them -> ContainerNotFound).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: azurite-data
+  namespace: lab-awf-services
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,6 +29,7 @@ metadata:
   namespace: lab-awf-services
 spec:
   replicas: 1
+  strategy: { type: Recreate }   # RWO volume
   selector:
     matchLabels: { app: azurite }
   template:
@@ -39,7 +50,7 @@ spec:
             - { name: data, mountPath: /data }
       volumes:
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim: { claimName: azurite-data }
 ---
 # Creates the tenant containers after every sync (idempotent). In Azure this is IaC.
 apiVersion: batch/v1
