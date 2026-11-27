@@ -12,24 +12,16 @@ spec:
   selector: { app: azurite }
   ports: [{ name: blob, port: 10000, targetPort: 10000 }]
 ---
-# Persistent so containers/artifacts survive pod restarts (emptyDir lost them -> ContainerNotFound).
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: azurite-data
-  namespace: lab-awf-services
-spec:
-  accessModes: [ReadWriteOnce]
-  resources: { requests: { storage: 2Gi } }
----
+# StatefulSet + volumeClaimTemplates (not Deployment + PVC): local-path binds on first consumer, and Argo CD
+# would wait forever on a standalone Pending PVC. Persistent so containers survive restarts.
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: azurite
   namespace: lab-awf-services
 spec:
+  serviceName: devstoreaccount1
   replicas: 1
-  strategy: { type: Recreate }   # RWO volume
   selector:
     matchLabels: { app: azurite }
   template:
@@ -48,9 +40,11 @@ spec:
             limits: { memory: 512Mi }
           volumeMounts:
             - { name: data, mountPath: /data }
-      volumes:
-        - name: data
-          persistentVolumeClaim: { claimName: azurite-data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
 ---
 # Creates the tenant containers after every sync (idempotent). In Azure this is IaC.
 apiVersion: batch/v1
