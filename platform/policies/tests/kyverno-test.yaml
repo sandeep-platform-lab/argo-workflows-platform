@@ -29,6 +29,21 @@ results:
     resources: [bad-deadline]
     kind: Workflow
     result: fail
+  - policy: awf-restrict-workflow-spec
+    rule: max-active-deadline
+    resources: [good-deadline, good-template-ref]
+    kind: Workflow
+    result: pass
+  - policy: awf-restrict-workflow-spec
+    rule: allowed-service-accounts
+    resources: [good-template-ref]
+    kind: Workflow
+    result: pass
+  - policy: awf-restrict-workflow-spec
+    rule: allowed-service-accounts-cron
+    resources: [bad-cron-sa]
+    kind: CronWorkflow
+    result: fail
   - policy: awf-restrict-image-registries
     rule: approved-registries
     resources: [good-pod]

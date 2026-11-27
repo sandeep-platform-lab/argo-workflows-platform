@@ -48,3 +48,27 @@ kind: Pod
 metadata: { name: bad-pod, namespace: awf-team-test }
 spec:
   containers: [{ name: main, image: docker.io/library/busybox:latest }]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata: { name: good-deadline, namespace: awf-team-test }
+spec:
+  activeDeadlineSeconds: 600
+  entrypoint: main
+  templates: [{ name: main, container: { image: myacr.azurecr.io/x:1 } }]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata: { name: good-template-ref, namespace: awf-team-test }
+spec:
+  workflowTemplateRef: { name: some-template }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata: { name: bad-cron-sa, namespace: awf-team-test }
+spec:
+  schedules: ["0 * * * *"]
+  workflowSpec:
+    serviceAccountName: sso-admin
+    entrypoint: main
+    templates: [{ name: main, container: { image: myacr.azurecr.io/x:1 } }]

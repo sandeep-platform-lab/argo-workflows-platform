@@ -26,6 +26,7 @@ one SSO-protected UI/API. Everything is delivered by **Argo CD** from this repos
 | [Tenant onboarding](docs/tenant-onboarding.md) | Step-by-step for projects + migration recipe |
 | [Operations](docs/operations.md) | Bootstrap, upgrades, alerts, DR, offboarding |
 | [Placeholders](docs/placeholders.md) | Every value to fill for a real cluster |
+| [Lab environment](docs/lab.md) | Full replica on a local k3d cluster with real Entra ID SSO |
 | [ADRs](docs/adr/) | Key decisions and their trade-offs |
 
 ## Repository layout
@@ -41,8 +42,17 @@ tenants/<env>/<tenant>/        one values file per tenant per environment  ← o
 tenants/_template/             copy this to onboard
 examples/tenant-repo/          what a project's own workflow repo looks like
 examples/ci/                   submitting workflows from CI pipelines
-scripts/                       validate.sh, list-placeholders.sh
+lab/                           LAB ONLY stand-ins: secret store, Postgres, Azurite (see docs/lab.md)
+scripts/                       validate.sh, list-placeholders.sh, lab/ (entra-setup, seed-secrets, smoke-test)
 ```
+
+## Environments
+
+| Env | Cluster | Branch | Values |
+|---|---|---|---|
+| lab | local k3d `k3d-lab` (existing Argo CD) | `main` | `values-lab.yaml`, `tenants/lab/` |
+| dev | AKS dev (placeholder) | `main` | `values-dev.yaml`, `tenants/dev/` |
+| prod | AKS prod (placeholder) | `release/prod` | `values-prod.yaml`, `tenants/prod/` |
 
 ## Quick start
 
