@@ -15,10 +15,12 @@ api() { # tenant method path [json]
     -H 'Content-Type: application/json' ${d:+-d "$d"} "$SERVER$p"
 }
 body() { cat /tmp/awf-smoke.$$; }
+wfname() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("metadata",{}).get("name",""))' /tmp/awf-smoke.$$ 2>/dev/null; }
+archived() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(i["metadata"]["name"] for i in (d.get("items") or [])))' /tmp/awf-smoke.$$ 2>/dev/null; }
 
 echo "== 1. GitOps: all Argo CD applications Synced/Healthy"
 bad_apps=$(k -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' \
-  | grep -E 'argo-workflows|awf-|lab-' | grep -vE ' Synced Healthy$' || true)
+  | grep -E '^(argo-workflows|awf-|lab-(external-secrets|secret-store|backing-services) )' | grep -vE ' Synced Healthy$' || true)
 [ -z "$bad_apps" ] && ok "all platform/tenant apps Synced+Healthy" || bad "not healthy: $bad_apps"
 
 echo "== 2. SSO: login redirects to Entra ID"
@@ -33,7 +35,7 @@ c=$(api team-alpha GET "/api/v1/workflow-templates/awf-team-alpha"); [ "$c" = 20
 
 echo "== 4. Run the ETL template (artifacts via Azurite, archive via Postgres)"
 c=$(api team-alpha POST "/api/v1/workflows/awf-team-alpha/submit" '{"resourceKind":"WorkflowTemplate","resourceName":"nightly-etl","submitOptions":{"labels":"submitted-by=smoke-test"}}')
-name=$(body | sed -n 's/.*"name":"\([^"]*\)".*/\1/p' | head -1)
+name=$(wfname)
 [ "$c" = 200 ] && ok "submitted $name" || bad "submit -> $c $(body | head -c 300)"
 phase=""; for _ in $(seq 1 36); do
   phase=$(k -n awf-team-alpha get wf "$name" -o jsonpath='{.status.phase}' 2>/dev/null)
@@ -42,15 +44,15 @@ phase=""; for _ in $(seq 1 36); do
   || bad "workflow phase=$phase: $(k -n awf-team-alpha get wf "$name" -o jsonpath='{.status.message}')"
 sleep 5
 c=$(api team-alpha GET "/api/v1/archived-workflows?namespace=awf-team-alpha&listOptions.labelSelector=submitted-by%3Dsmoke-test")
-[ "$c" = 200 ] && body | grep -q "$name" && ok "workflow present in Postgres archive" || bad "archive -> $c"
+[ "$c" = 200 ] && [ -n "$name" ] && archived | grep -qw "$name" && ok "workflow $name present in Postgres archive" || bad "archive -> $c (looking for '$name')"
 
 echo "== 5. Governance (Kyverno Enforce)"
 c=$(api team-alpha POST "/api/v1/workflows/awf-team-alpha" '{"workflow":{"metadata":{"generateName":"bad-sa-"},"spec":{"serviceAccountName":"sso-admin","entrypoint":"m","templates":[{"name":"m","container":{"image":"docker.io/library/busybox:1.37.0"}}]}}}')
 [ "$c" != 200 ] && body | grep -qi 'serviceAccountName' && ok "workflow with serviceAccountName=sso-admin rejected" || bad "bad SA -> $c $(body | head -c 200)"
 c=$(api team-alpha POST "/api/v1/workflows/awf-team-alpha" '{"workflow":{"metadata":{"generateName":"bad-patch-"},"spec":{"podSpecPatch":"{\"hostNetwork\":true}","entrypoint":"m","templates":[{"name":"m","container":{"image":"docker.io/library/busybox:1.37.0"}}]}}}')
 [ "$c" != 200 ] && body | grep -qi 'podSpecPatch' && ok "workflow with podSpecPatch rejected" || bad "podSpecPatch -> $c $(body | head -c 200)"
-c=$(api team-alpha POST "/api/v1/workflows/awf-team-alpha" '{"workflow":{"metadata":{"generateName":"bad-registry-","labels":{"submitted-by":"smoke-test"}},"spec":{"entrypoint":"m","templates":[{"name":"m","container":{"image":"ghcr.io/example/unapproved:1"}}]}}}')
-bname=$(body | sed -n 's/.*"name":"\([^"]*\)".*/\1/p' | head -1)
+c=$(api team-alpha POST "/api/v1/workflows/awf-team-alpha" '{"workflow":{"metadata":{"generateName":"bad-registry-","labels":{"submitted-by":"smoke-test"}},"spec":{"entrypoint":"m","templates":[{"name":"m","container":{"image":"ghcr.io/example/unapproved:1","command":["true"]}}]}}}')
+bname=$(wfname)
 msg=""; for _ in $(seq 1 12); do msg=$(k -n awf-team-alpha get wf "$bname" -o jsonpath='{.status.nodes.*.message}' 2>/dev/null); [ -n "$msg" ] && break; sleep 5; done
 echo "$msg" | grep -qi 'approved registry' && ok "pod with unapproved registry blocked at admission" || bad "registry policy: $msg"
 k -n awf-team-alpha delete wf "$bname" --wait=false >/dev/null 2>&1

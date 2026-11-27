@@ -1,9 +1,12 @@
 # LAB ONLY: stand-in for Azure Blob Storage (tenant artifact repositories).
 # Single emulator account "devstoreaccount1"; one container per tenant.
+# The Service is named after the account so the endpoint is production-style
+# (http://devstoreaccount1.lab-awf-services.svc:10000): Argo's Azure driver and Azurite both take the
+# account name from the first host label, exactly like <account>.blob.core.windows.net.
 apiVersion: v1
 kind: Service
 metadata:
-  name: azurite
+  name: devstoreaccount1
   namespace: lab-awf-services
 spec:
   selector: { app: azurite }
@@ -25,8 +28,7 @@ spec:
       containers:
         - name: azurite
           image: mcr.microsoft.com/azure-storage/azurite:3.35.0
-          command: [azurite-blob, --blobHost, 0.0.0.0, --blobPort, "10000", --location, /data, --loose, --skipApiVersionCheck, --disableProductStyleUrl]
-          # --disableProductStyleUrl: with an FQDN host (azurite.<ns>.svc) take the account from the URL path.
+          command: [azurite-blob, --blobHost, 0.0.0.0, --blobPort, "10000", --location, /data, --loose, --skipApiVersionCheck]
           ports: [{ containerPort: 10000 }]
           readinessProbe:
             tcpSocket: { port: 10000 }
@@ -58,7 +60,7 @@ spec:
           image: mcr.microsoft.com/azure-cli:2.79.0
           env:
             - name: AZURE_STORAGE_CONNECTION_STRING
-              value: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite.lab-awf-services.svc:10000/devstoreaccount1;"
+              value: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://devstoreaccount1.lab-awf-services.svc:10000;"
           command: [/bin/sh, -c]
           args:
             - |

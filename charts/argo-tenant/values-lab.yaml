@@ -16,7 +16,7 @@ platformDefaults:
 workloadIdentity:
   enabled: false
 artifactRepository:
-  endpoint: http://azurite.lab-awf-services.svc:10000/devstoreaccount1
+  endpoint: http://devstoreaccount1.lab-awf-services.svc:10000   # production-style host = account name
   accountKey:
     externalSecret:
       enabled: true
