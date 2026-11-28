@@ -1,0 +1,1361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argo Workflows Platform Service</title>
+<meta name="description" content="Run your batch jobs on Kubernetes without running Kubernetes: multi-tenant Argo Workflows on the shared AKS platform.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =========================================================================
+   Design tokens
+   ========================================================================= */
+:root{
+  --bg:#060A16; --bg-2:#0A1020; --card:#0E162C; --card-2:#121C37; --card-3:#18244A;
+  --line:rgba(148,163,184,.14); --line-2:rgba(148,163,184,.24);
+  --text:#E6EDF7; --muted:#9FB0C8; --dim:#6B7C96;
+  --teal:#2DD4BF; --cyan:#38BDF8; --green:#34D399; --amber:#FBBF24; --red:#F87171; --orange:#FB923C; --blue:#60A5FA;
+  --teal-soft:rgba(45,212,191,.12); --cyan-soft:rgba(56,189,248,.12); --green-soft:rgba(52,211,153,.12);
+  --red-soft:rgba(248,113,113,.12); --amber-soft:rgba(251,191,36,.12); --orange-soft:rgba(251,146,60,.12);
+  --grad:linear-gradient(120deg,var(--teal) 0%,var(--cyan) 100%);
+  --radius:18px; --radius-sm:12px;
+  --shadow:0 20px 60px -20px rgba(0,0,0,.6),0 0 0 1px var(--line);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--cyan)}
+img,svg{display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px;border-radius:8px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--cyan);color:#041018;padding:8px 14px;border-radius:8px;z-index:100}
+.skip:focus{left:12px}
+.wrap{width:min(1200px,100% - 32px);margin-inline:auto}
+.mono{font-family:var(--mono)}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--teal);padding:7px 12px;border:1px solid rgba(45,212,191,.3);border-radius:999px;background:var(--teal-soft)}
+.eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+h1,h2,h3,h4{line-height:1.15;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(28px,4vw,44px);font-weight:800}
+h3{font-size:20px;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);font-size:clamp(16px,1.6vw,19px);max-width:720px}
+.section{position:relative;padding:110px 0;scroll-margin-top:64px}
+.section-head{display:grid;gap:16px;margin-bottom:48px}
+.section-head .eyebrow{justify-self:start}
+.section-head.center{justify-items:center;text-align:center}
+.section-head.center .eyebrow{justify-self:center}
+.section-head.center .lead{margin-inline:auto}
+.card{background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--mono);padding:6px 10px;border-radius:999px;border:1px solid var(--line-2);color:var(--muted);background:rgba(255,255,255,.02);white-space:nowrap}
+.chip.ok{color:var(--green);border-color:rgba(52,211,153,.35);background:var(--green-soft)}
+.chip.no{color:var(--red);border-color:rgba(248,113,113,.35);background:var(--red-soft)}
+.chip.warn{color:var(--amber);border-color:rgba(251,191,36,.35);background:var(--amber-soft)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .2s var(--ease),box-shadow .2s var(--ease),background .2s}
+.btn-primary{background:var(--grad);color:#03131A;box-shadow:0 10px 30px -10px rgba(45,212,191,.6)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 40px -12px rgba(45,212,191,.7)}
+.btn-ghost{border-color:var(--line-2);color:var(--text);background:rgba(255,255,255,.03)}
+.btn-ghost:hover{background:rgba(255,255,255,.07);transform:translateY(-2px)}
+.ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.stagger>*{opacity:0;transform:translateY(18px) scale(.98);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.stagger.in>*{opacity:1;transform:none}
+.stagger.in>*:nth-child(2){transition-delay:.06s}.stagger.in>*:nth-child(3){transition-delay:.12s}
+.stagger.in>*:nth-child(4){transition-delay:.18s}.stagger.in>*:nth-child(5){transition-delay:.24s}
+.stagger.in>*:nth-child(6){transition-delay:.3s}.stagger.in>*:nth-child(7){transition-delay:.36s}
+.stagger.in>*:nth-child(8){transition-delay:.42s}.stagger.in>*:nth-child(9){transition-delay:.48s}
+
+/* =========================================================================
+   Nav
+   ========================================================================= */
+.nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+.nav.scrolled{background:rgba(6,10,22,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+.nav-inner{display:flex;align-items:center;gap:20px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:var(--text);white-space:nowrap}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;color:#03131A}
+.brand small{display:block;font:500 11px/1 var(--mono);color:var(--dim);letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
+.nav-links{display:flex;gap:4px;margin-left:auto}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:500;padding:8px 12px;border-radius:8px;transition:color .2s,background .2s}
+.nav-links a:hover,.nav-links a.active{color:var(--text);background:rgba(255,255,255,.05)}
+.present-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(45,212,191,.35);background:var(--teal-soft);color:var(--teal);font-weight:600;font-size:14px}
+.present-btn kbd{font:600 11px var(--mono);padding:2px 6px;border-radius:5px;background:rgba(45,212,191,.18)}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--grad)}
+@media (max-width:980px){.nav-links{display:none}.present-btn{margin-left:auto}}
+
+/* =========================================================================
+   Hero
+   ========================================================================= */
+.hero{min-height:100vh;display:flex;align-items:center;padding:120px 0 80px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;pointer-events:none;
+  background:
+   radial-gradient(800px 500px at 15% 10%,rgba(45,212,191,.16),transparent 60%),
+   radial-gradient(700px 500px at 90% 30%,rgba(56,189,248,.14),transparent 60%),
+   radial-gradient(600px 400px at 60% 100%,rgba(251,146,60,.08),transparent 60%)}
+.grid-bg{position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 75%)}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(38px,6vw,68px);font-weight:800;letter-spacing:-.035em;margin:22px 0 22px}
+.hero .lead{font-size:clamp(17px,1.8vw,20px)}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+@media (max-width:980px){.hero-grid{grid-template-columns:1fr}.hero{min-height:auto}}
+
+/* live run widget */
+.run{padding:22px;position:relative}
+.run-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.run-title{font:600 14px var(--mono);color:var(--text);display:flex;align-items:center;gap:10px}
+.run-title .ns{color:var(--dim);font-weight:500}
+.status{display:inline-flex;align-items:center;gap:8px;font:600 12px var(--mono);padding:6px 10px;border-radius:999px}
+.status .pulse{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:pulse 1.6s infinite}
+.status.running{color:var(--cyan);background:var(--cyan-soft)}
+.status.done{color:var(--green);background:var(--green-soft)}
+.status.done .pulse{animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(56,189,248,.6)}70%{box-shadow:0 0 0 10px rgba(56,189,248,0)}100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}}
+.dag{width:100%;height:auto;margin:6px 0 14px}
+.dag .edge{stroke:var(--line-2);stroke-width:2;fill:none}
+.dag .edge.flow{stroke:var(--cyan);stroke-dasharray:6 8;animation:dash 1s linear infinite}
+.dag .edge.passed{stroke:var(--green)}
+@keyframes dash{to{stroke-dashoffset:-28}}
+.dag .node rect{fill:var(--card-3);stroke:var(--line-2);stroke-width:1.5;transition:fill .4s,stroke .4s}
+.dag .node text{fill:var(--text);font:600 13px var(--mono)}
+.dag .node .sub{fill:var(--dim);font:500 11px var(--mono)}
+.dag .node.running rect{stroke:var(--cyan);fill:rgba(56,189,248,.12)}
+.dag .node.done rect{stroke:var(--green);fill:rgba(52,211,153,.12)}
+.dag .node .state{transition:fill .4s}
+.dag .node.pending .state{fill:var(--dim)}
+.dag .node.running .state{fill:var(--cyan)}
+.dag .node.done .state{fill:var(--green)}
+.dag .artifact{fill:var(--orange)}
+.run-log{font:12.5px/1.75 var(--mono);color:var(--muted);background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:12px 14px;height:158px;overflow:hidden}
+.run-log .t{color:var(--dim)} .run-log .g{color:var(--green)} .run-log .c{color:var(--cyan)} .run-log .o{color:var(--orange)}
+.run-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.float{animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:70px;position:relative}
+.stat{padding:22px}
+.stat b{display:block;font-size:clamp(30px,3.4vw,42px);font-weight:800;letter-spacing:-.03em}
+.stat span{color:var(--muted);font-size:14px}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* =========================================================================
+   Problem → solution
+   ========================================================================= */
+.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:stretch}
+.compare .card{padding:28px}
+.compare h3{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.compare ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.compare li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
+.compare li b{color:var(--text);font-weight:600}
+.compare .before h3{color:var(--red)} .compare .after h3{color:var(--green)}
+.compare .before .ico{color:var(--red)} .compare .after .ico{color:var(--green)}
+.arrow-col{display:grid;place-items:center}
+.arrow-col .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#03131A;box-shadow:0 0 40px rgba(45,212,191,.35)}
+@media (max-width:860px){.compare{grid-template-columns:1fr}.arrow-col .ring{transform:rotate(90deg)}}
+
+/* =========================================================================
+   Architecture diagram
+   ========================================================================= */
+.arch{padding:22px;overflow:hidden}
+.arch-svg{width:100%;height:auto}
+.arch-svg .box{fill:var(--card-3);stroke:var(--line-2);stroke-width:1.5;transition:stroke .25s,fill .25s}
+.arch-svg .zone{fill:rgba(255,255,255,.015);stroke:var(--line-2);stroke-dasharray:6 6}
+.arch-svg .zone-label{fill:var(--dim);font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.arch-svg .t1{fill:var(--text);font:600 14px var(--font)}
+.arch-svg .t2{fill:var(--dim);font:500 11.5px var(--mono)}
+.arch-svg .comp{cursor:pointer;outline:none}
+.arch-svg .comp:hover .box,.arch-svg .comp:focus .box,.arch-svg .comp.on .box{stroke:var(--cyan);fill:rgba(56,189,248,.10)}
+.arch-svg .flow{fill:none;stroke-width:2;stroke-dasharray:7 9;animation:dash 1.4s linear infinite;opacity:.85}
+.arch-svg .f-user{stroke:var(--cyan)} .arch-svg .f-git{stroke:var(--orange)} .arch-svg .f-run{stroke:var(--teal)} .arch-svg .f-sec{stroke:var(--amber)}
+.arch-svg .tenant{fill:rgba(45,212,191,.07);stroke:rgba(45,212,191,.45)}
+.arch-svg .tenant.b{fill:rgba(96,165,250,.07);stroke:rgba(96,165,250,.45)}
+.arch-svg .tenant.c{fill:rgba(251,146,60,.07);stroke:rgba(251,146,60,.45)}
+.arch-svg .pod{fill:var(--teal);opacity:.9}
+.arch-svg .pod.b{fill:var(--blue)} .arch-svg .pod.c{fill:var(--orange)}
+.arch-svg .blink{animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.arch-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;color:var(--muted);font-size:13px}
+.arch-legend i{display:inline-block;width:22px;height:0;border-top:2px dashed;vertical-align:middle;margin-right:8px}
+.arch-info{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;margin-top:18px;padding:18px 20px;border-radius:14px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.25);min-height:92px}
+.arch-info .badge{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--cyan-soft);color:var(--cyan)}
+.arch-info h4{font-size:16px;margin-bottom:4px}
+.arch-info p{color:var(--muted);font-size:14.5px}
+.arch-info .own{margin-top:8px}
+
+/* =========================================================================
+   Capabilities bento
+   ========================================================================= */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.tile{padding:26px;position:relative;overflow:hidden;transition:transform .3s var(--ease),border-color .3s}
+.tile:hover{transform:translateY(-4px);border-color:var(--line-2)}
+.tile .icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:18px}
+.tile h3{margin-bottom:8px}
+.tile p{color:var(--muted);font-size:15px}
+.tile .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.tile::after{content:"";position:absolute;inset:auto -40% -60% auto;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,var(--glow,rgba(45,212,191,.12)),transparent 70%);pointer-events:none}
+.span-2{grid-column:span 2}.span-3{grid-column:span 3}.span-4{grid-column:span 4}
+@media (max-width:980px){.bento{grid-template-columns:repeat(2,1fr)}.span-2,.span-3,.span-4{grid-column:span 2}}
+@media (min-width:600px) and (max-width:980px){.span-2{grid-column:span 1}}
+
+/* =========================================================================
+   Persona explorer
+   ========================================================================= */
+.explorer{display:grid;grid-template-columns:320px 1fr;gap:20px}
+.personas{padding:12px;display:grid;gap:6px;align-content:start}
+.persona{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid transparent;background:transparent;min-height:56px;transition:background .2s,border-color .2s}
+.persona:hover{background:rgba(255,255,255,.04)}
+.persona[aria-pressed="true"]{background:var(--cyan-soft);border-color:rgba(56,189,248,.35)}
+.avatar{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font:700 13px var(--mono);flex:none}
+.persona b{display:block;font-size:14.5px}
+.persona small{display:block;color:var(--dim);font:500 11.5px var(--mono)}
+.access{padding:22px}
+.access-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.access-head .rule{font:500 12.5px var(--mono);color:var(--muted);background:rgba(0,0,0,.25);border:1px solid var(--line);padding:8px 12px;border-radius:10px;max-width:100%;overflow-wrap:anywhere}
+.ns-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.ns-card{border-radius:14px;border:1px solid var(--line);padding:18px;background:rgba(255,255,255,.015);transition:border-color .35s,background .35s,opacity .35s}
+.ns-card.granted{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.05)}
+.ns-card.denied{opacity:.75}
+.ns-card .ns-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ns-card .ns-name{font:600 14px var(--mono)}
+.lock{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;transition:background .3s,color .3s}
+.granted .lock{background:var(--green-soft);color:var(--green)}
+.denied .lock{background:var(--red-soft);color:var(--red)}
+.perm{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px dashed var(--line);font-size:14px;color:var(--muted)}
+.perm .chip{transition:all .3s}
+.access-note{margin-top:16px;color:var(--muted);font-size:14px;display:flex;gap:10px;align-items:flex-start}
+@media (max-width:900px){.explorer{grid-template-columns:1fr}.personas{grid-template-columns:repeat(2,1fr)}.ns-grid{grid-template-columns:1fr}}
+
+/* SSO sequence */
+.seq{margin-top:28px;padding:26px}
+.seq-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;position:relative}
+.lane{text-align:center;padding:14px 10px;border-radius:12px;background:var(--card-3);border:1px solid var(--line);font-weight:600;font-size:14px}
+.lane small{display:block;color:var(--dim);font:500 11px var(--mono)}
+.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px;counter-reset:s}
+.step{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.015);opacity:.35;transform:translateX(-6px);transition:opacity .4s var(--ease),transform .4s var(--ease),border-color .4s,background .4s}
+.step.on{opacity:1;transform:none}
+.step.current{border-color:rgba(56,189,248,.45);background:var(--cyan-soft)}
+.step .n{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font:700 13px var(--mono);background:var(--card-3);color:var(--cyan)}
+.step p{font-size:14.5px;color:var(--muted)} .step p b{color:var(--text)}
+.step code{font:500 12.5px var(--mono);color:var(--teal)}
+@media (max-width:700px){.lanes{grid-template-columns:repeat(2,1fr)}}
+
+/* =========================================================================
+   Governance: policy gate simulator
+   ========================================================================= */
+.gate{display:grid;grid-template-columns:1fr 1.1fr;gap:20px}
+.specs{padding:12px;display:grid;gap:6px;align-content:start}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;text-align:left;width:100%;padding:12px 14px;border-radius:12px;border:1px solid transparent;background:transparent;min-height:56px;transition:background .2s,border-color .2s}
+.spec:hover{background:rgba(255,255,255,.04)}
+.spec[aria-pressed="true"]{background:rgba(255,255,255,.05);border-color:var(--line-2)}
+.spec .k{font:600 13.5px var(--mono)}
+.spec small{display:block;color:var(--dim);font-size:13px}
+.spec .tag{width:10px;height:10px;border-radius:50%}
+.gate-view{padding:22px;display:grid;gap:16px}
+.yaml{font:13px/1.7 var(--mono);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:14px 16px;white-space:pre;overflow:auto;color:var(--muted);min-height:150px}
+.yaml .k{color:var(--cyan)} .yaml .s{color:var(--green)} .yaml .bad{color:var(--red);background:rgba(248,113,113,.12);border-radius:4px;padding:0 3px} .yaml .c{color:var(--dim)}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.gate-step{position:relative;padding:12px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.015);text-align:center;font-size:12.5px;color:var(--muted);transition:all .35s var(--ease)}
+.gate-step b{display:block;color:var(--text);font-size:13px;margin-bottom:2px}
+.gate-step.pass{border-color:rgba(52,211,153,.45);background:var(--green-soft)}
+.gate-step.fail{border-color:rgba(248,113,113,.5);background:var(--red-soft);animation:shake .45s}
+.gate-step.scan{border-color:rgba(56,189,248,.5);background:var(--cyan-soft)}
+@keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.verdict{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:14px;border:1px solid var(--line);min-height:84px;transition:all .35s var(--ease)}
+.verdict.ok{border-color:rgba(52,211,153,.45);background:var(--green-soft)}
+.verdict.no{border-color:rgba(248,113,113,.5);background:var(--red-soft)}
+.verdict .vi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.06)}
+.verdict.ok .vi{color:var(--green)} .verdict.no .vi{color:var(--red)}
+.verdict h4{font-size:16px;margin-bottom:4px}
+.verdict p{font:13px/1.6 var(--mono);color:var(--muted)}
+@media (max-width:900px){.gate{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}}
+
+.layers{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:22px}
+.layer{padding:18px;text-align:left}
+.layer .num{font:700 12px var(--mono);color:var(--teal);margin-bottom:10px}
+.layer h4{font-size:15px;margin-bottom:6px}
+.layer p{font-size:13.5px;color:var(--muted)}
+@media (max-width:1000px){.layers{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:620px){.layers{grid-template-columns:repeat(2,1fr)}}
+
+/* =========================================================================
+   Onboarding journey
+   ========================================================================= */
+.journey{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.timeline{list-style:none;margin:0;padding:0;position:relative}
+.timeline::before{content:"";position:absolute;left:21px;top:10px;bottom:10px;width:2px;background:var(--line)}
+.timeline .bar{position:absolute;left:21px;top:10px;width:2px;height:0;background:var(--grad);transition:height 1.6s var(--ease)}
+.tl{position:relative;display:grid;grid-template-columns:44px 1fr;gap:16px;padding:10px 0 18px}
+.tl .dot{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card-2);border:1px solid var(--line-2);font:700 14px var(--mono);color:var(--teal);position:relative;z-index:1}
+.tl h4{font-size:16px;margin:2px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tl p{color:var(--muted);font-size:14.5px}
+.who{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:6px}
+.who.p{color:var(--teal);background:var(--teal-soft)} .who.t{color:var(--amber);background:var(--amber-soft)} .who.a{color:var(--cyan);background:var(--cyan-soft)}
+.code-card{position:sticky;top:90px;overflow:hidden}
+.code-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.2)}
+.code-head .d{width:11px;height:11px;border-radius:50%}
+.code-head span{margin-left:8px;font:500 12.5px var(--mono);color:var(--muted)}
+.code{margin:0;padding:18px 20px;font:13px/1.75 var(--mono);color:var(--muted);white-space:pre;overflow:auto;min-height:420px}
+.code .k{color:var(--cyan)} .code .s{color:var(--green)} .code .n{color:var(--orange)} .code .c{color:var(--dim)}
+.caret{display:inline-block;width:8px;height:16px;background:var(--teal);vertical-align:-3px;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.code-foot{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;border-top:1px solid var(--line)}
+@media (max-width:900px){.journey{grid-template-columns:1fr}.code-card{position:relative;top:0}}
+
+/* =========================================================================
+   Responsibilities
+   ========================================================================= */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.side{padding:28px}
+.side-head{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.side-head .icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center}
+.side-head small{display:block;color:var(--dim);font:500 12px var(--mono)}
+.resp{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.resp li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.02);border:1px solid var(--line);font-size:15px;color:var(--muted)}
+.resp li b{color:var(--text);font-weight:600}
+.resp .ico{margin-top:2px}
+.side.platform .ico{color:var(--teal)} .side.project .ico{color:var(--amber)}
+.shared{margin-top:20px;padding:22px 26px;display:flex;flex-wrap:wrap;align-items:center;gap:18px;justify-content:space-between}
+.shared p{color:var(--muted);max-width:760px}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+
+/* =========================================================================
+   Migration
+   ========================================================================= */
+.migrate{display:grid;gap:12px}
+.mrow{display:grid;grid-template-columns:1fr 56px 1fr;gap:12px;align-items:center}
+.mcell{padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:flex;gap:14px;align-items:center;min-height:72px}
+.mcell .ico{color:var(--dim)}
+.mcell b{display:block;font-size:15px}
+.mcell small{display:block;color:var(--dim);font:500 12px var(--mono)}
+.mcell.to{border-color:rgba(45,212,191,.3);background:linear-gradient(90deg,rgba(45,212,191,.07),var(--card))}
+.mcell.to .ico{color:var(--teal)}
+.marrow{display:grid;place-items:center;color:var(--teal)}
+.mhead{display:grid;grid-template-columns:1fr 56px 1fr;gap:12px;font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:0 6px}
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.diff>div,.journey>*,.proof>*,.gate>*,.explorer>*,.hero-grid>*{min-width:0}
+.diff pre{margin:0;padding:16px 18px;font:13px/1.75 var(--mono);color:var(--muted);white-space:pre;overflow:auto;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.diff .lbl{font:600 12px var(--mono);color:var(--dim);margin:0 0 8px 4px;letter-spacing:.08em;text-transform:uppercase}
+.diff .k{color:var(--cyan)} .diff .s{color:var(--green)} .diff .c{color:var(--dim)} .diff .r{color:var(--red)}
+@media (max-width:760px){.mrow,.mhead{grid-template-columns:1fr}.marrow{transform:rotate(90deg);height:28px}.mhead span:nth-child(2),.mhead span:nth-child(3){display:none}.diff{grid-template-columns:1fr}}
+
+/* =========================================================================
+   Proof terminal
+   ========================================================================= */
+.proof{display:grid;grid-template-columns:1.25fr .75fr;gap:20px;align-items:stretch}
+.term{overflow:hidden;display:flex;flex-direction:column}
+.term-body{padding:18px 20px;font:13px/1.8 var(--mono);color:var(--muted);height:440px;overflow:auto}
+.term-body .p{color:var(--teal)} .term-body .ok{color:var(--green)} .term-body .h{color:var(--text);font-weight:600} .term-body .d{color:var(--dim)}
+.proof-side{display:grid;gap:16px}
+.ring-card{padding:22px;display:flex;align-items:center;gap:18px}
+.ring-svg{width:86px;height:86px;flex:none}
+.ring-svg circle{fill:none;stroke-width:8}
+.ring-svg .bgc{stroke:var(--line)}
+.ring-svg .fg{stroke:var(--green);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:226;stroke-dashoffset:226;transition:stroke-dashoffset 1.6s var(--ease)}
+.ring-card b{display:block;font-size:26px;font-weight:800}
+.ring-card span{color:var(--muted);font-size:14px}
+@media (max-width:900px){.proof{grid-template-columns:1fr}}
+
+/* =========================================================================
+   Ops catalog
+   ========================================================================= */
+.catalog{padding:26px}
+.cat-top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.search{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);color:var(--dim);font-size:14px;min-width:260px}
+.cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.svc{padding:20px;border-radius:16px;border:1px solid var(--line);background:var(--card);display:grid;gap:10px;align-content:start;opacity:.6;transition:opacity .3s,transform .3s}
+.svc:hover{opacity:.85}
+.svc .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.svc .si{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--muted)}
+.svc h4{font-size:16px}
+.svc p{font-size:13.5px;color:var(--muted)}
+.svc.featured{opacity:1;grid-column:span 1;border-color:rgba(45,212,191,.5);background:linear-gradient(160deg,rgba(45,212,191,.12),var(--card) 55%);box-shadow:0 0 0 1px rgba(45,212,191,.25),0 20px 50px -20px rgba(45,212,191,.45);position:relative}
+.svc.featured .si{background:var(--grad);color:#03131A}
+.svc .meta{display:flex;flex-wrap:wrap;gap:6px}
+.svc .go{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--teal);text-decoration:none;margin-top:4px}
+.new{font:700 10.5px var(--mono);letter-spacing:.1em;color:#03131A;background:var(--amber);padding:4px 8px;border-radius:6px}
+.cat-note{margin-top:14px;color:var(--dim);font-size:13px}
+@media (max-width:900px){.cat-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.cat-grid{grid-template-columns:1fr}}
+
+/* FAQ */
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.faq details{padding:0;border-radius:14px;border:1px solid var(--line);background:var(--card);transition:border-color .2s}
+.faq details[open]{border-color:var(--line-2)}
+.faq summary{list-style:none;cursor:pointer;padding:18px 20px;font-weight:600;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .ico{transition:transform .25s;color:var(--teal)}
+.faq details[open] summary .ico{transform:rotate(45deg)}
+.faq details p{padding:0 20px 18px;color:var(--muted);font-size:15px}
+@media (max-width:860px){.faq{grid-template-columns:1fr}}
+
+/* CTA */
+.cta{padding:56px;text-align:center;position:relative;overflow:hidden}
+.cta::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(45,212,191,.18),transparent 30%,rgba(56,189,248,.16),transparent 60%);animation:spin 18s linear infinite;pointer-events:none}
+.cta>*{position:relative}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cta h2{margin:14px 0 14px}
+.cta .lead{margin:0 auto 30px}
+.cta .hero-cta{justify-content:center;margin-top:0}
+footer{padding:40px 0 60px;color:var(--dim);font-size:13.5px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+kbd{font:600 12px var(--mono);padding:2px 7px;border-radius:6px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);color:var(--text)}
+
+/* =========================================================================
+   Presentation mode
+   ========================================================================= */
+body.present .section{min-height:100vh;display:flex;align-items:center;padding:90px 0 70px}
+body.present .section>.wrap{width:min(1240px,100% - 48px)}
+html.present-snap{scroll-snap-type:y mandatory}
+html.present-snap .section{scroll-snap-align:start}
+.hud{position:fixed;right:18px;bottom:18px;z-index:60;display:none;align-items:center;gap:8px;padding:8px;border-radius:14px;background:rgba(10,16,32,.85);border:1px solid var(--line-2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.present .hud{display:flex}
+.hud button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:grid;place-items:center}
+.hud button:hover{background:rgba(255,255,255,.1)}
+.hud .count{font:600 13px var(--mono);color:var(--muted);padding:0 8px;min-width:64px;text-align:center}
+.notes{position:fixed;left:18px;bottom:18px;z-index:60;width:min(440px,calc(100% - 36px));padding:16px 18px;border-radius:14px;background:rgba(10,16,32,.92);border:1px solid rgba(251,191,36,.35);color:var(--text);font-size:14.5px;display:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.notes.show{display:block}
+.notes h5{margin:0 0 6px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.notes p{color:var(--muted)}
+.toast{position:fixed;left:50%;top:80px;transform:translate(-50%,-10px);z-index:70;padding:10px 16px;border-radius:10px;background:var(--card-3);border:1px solid var(--line-2);font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  .reveal,.stagger>*{opacity:1!important;transform:none!important}
+}
+@media print{.nav,.hud,.notes,.hero-bg,.grid-bg{display:none!important}.reveal,.stagger>*{opacity:1!important;transform:none!important}.section{padding:40px 0;break-inside:avoid}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- SVG icon sprite (Lucide-style strokes) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l2 2M14 9l2 2"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-3 3.5-6 4.5-2 .6-3.5 1-4 2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 14 4-5"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.8 3.7 5.8 3.7 9s-1.2 6.2-3.7 9c-2.5-2.8-3.7-5.8-3.7-9S9.5 5.8 12 3Z"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5-12-7.5Z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 9.5h5v5h-5zM9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="m7.5 15 4-4.5 3 3L19 8"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M9 15 5.5 11.5c1-3.8 4.6-8 13-8.5-.5 8.4-4.7 12-8.5 13L9 15Z"/><circle cx="14.5" cy="9.5" r="1.6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12.5 15h4.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.5A3.8 3.8 0 0 1 17.5 18.5H7Z"/></symbol>
+  </defs>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Argo Workflows Platform Service, back to top">
+      <span class="brand-mark"><svg class="ico" style="width:18px;height:18px"><use href="#i-flow"/></svg></span>
+      <span>Workflows<small>Platform Service</small></span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#why">Why</a><a href="#how">How it works</a><a href="#access">Access</a>
+      <a href="#governance">Governance</a><a href="#onboard">Onboarding</a><a href="#roles">Who does what</a><a href="#catalog">Catalog</a>
+    </nav>
+    <button class="present-btn" id="presentBtn" type="button" aria-pressed="false" title="Presentation mode: arrow keys to navigate, N for notes, Esc to exit">
+      <svg class="ico"><use href="#i-play"/></svg>Present <kbd>P</kbd>
+    </button>
+  </div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+
+<!-- =====================================================================
+     1. HERO
+     ===================================================================== -->
+<section class="section hero" id="top" data-title="Welcome"
+  data-notes="Open with the outcome, not the tech: projects keep writing jobs, we run the platform. The panel on the right is a real lab run: extract, then a platform template, then load with an artifact handoff.">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="reveal">
+      <span class="eyebrow"><span class="dot"></span>New in the Ops service catalog</span>
+      <h1>Run your jobs on Kubernetes.<br><span class="grad-text">Without running Kubernetes.</span></h1>
+      <p class="lead">A shared, secure Argo Workflows service on our AKS platform. Bring your cron jobs, scripts and batch pipelines. We take care of the cluster, sign-in, access control and guardrails. You get your own namespace in a single pull request.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#onboard"><svg class="ico"><use href="#i-rocket"/></svg>Onboard my project</a>
+        <a class="btn btn-ghost" href="#how"><svg class="ico"><use href="#i-layers"/></svg>See how it works</a>
+      </div>
+      <div class="hero-meta">
+        <span class="chip"><svg class="ico" style="width:14px;height:14px"><use href="#i-key"/></svg>Entra ID SSO</span>
+        <span class="chip"><svg class="ico" style="width:14px;height:14px"><use href="#i-git"/></svg>100% GitOps</span>
+        <span class="chip"><svg class="ico" style="width:14px;height:14px"><use href="#i-shield"/></svg>Policy guardrails</span>
+        <span class="chip"><svg class="ico" style="width:14px;height:14px"><use href="#i-box"/></svg>Namespace per project</span>
+      </div>
+    </div>
+
+    <div class="card run float reveal" aria-label="Animated example of a workflow run">
+      <div class="run-head">
+        <div class="run-title"><svg class="ico"><use href="#i-flow"/></svg>nightly-etl <span class="ns">· awf-team-alpha</span></div>
+        <span class="status running" id="runStatus"><span class="pulse"></span><span id="runStatusText">Running</span></span>
+      </div>
+      <svg class="dag" viewBox="0 0 560 150" role="img" aria-label="Workflow DAG: extract, transform, load">
+        <path class="edge" id="e1" d="M150 75 H200"/>
+        <path class="edge" id="e2" d="M350 75 H400"/>
+        <circle class="artifact" id="art" r="5" cx="150" cy="75" opacity="0"/>
+        <g class="node pending" id="n1" transform="translate(10,40)">
+          <rect width="140" height="70" rx="14"/><circle class="state" cx="22" cy="24" r="6"/>
+          <text x="36" y="29">extract</text><text class="sub" x="18" y="52">rows.csv → blob</text></g>
+        <g class="node pending" id="n2" transform="translate(200,40)">
+          <rect width="150" height="70" rx="14"/><circle class="state" cx="22" cy="24" r="6"/>
+          <text x="36" y="29">transform</text><text class="sub" x="18" y="52">platform template</text></g>
+        <g class="node pending" id="n3" transform="translate(400,40)">
+          <rect width="150" height="70" rx="14"/><circle class="state" cx="22" cy="24" r="6"/>
+          <text x="36" y="29">load</text><text class="sub" x="18" y="52">artifact in</text></g>
+      </svg>
+      <div class="run-log mono" id="runLog" aria-live="off"></div>
+      <div class="run-foot">
+        <span class="chip ok"><svg class="ico" style="width:14px;height:14px"><use href="#i-shield"/></svg>PSA restricted</span>
+        <span class="chip">runs as wf-executor</span>
+        <span class="chip">archived to Postgres</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="stats stagger" aria-label="Key facts">
+    <div class="card stat"><b class="grad-text"><span data-count="1">1</span> PR</b><span>to onboard a project namespace</span></div>
+    <div class="card stat"><b class="grad-text"><span data-count="0">0</span></b><span>secrets stored in Git</span></div>
+    <div class="card stat"><b class="grad-text"><span data-count="6">6</span> layers</b><span>of governance, enforced automatically</span></div>
+    <div class="card stat"><b class="grad-text"><span data-count="27">27</span>/27</b><span>lab checks passing end to end</span></div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     2. WHY
+     ===================================================================== -->
+<section class="section" id="why" data-title="Why"
+  data-notes="Ask the room how many jobs still run as crontab on a VM. The pain is the same everywhere: one server, no history, credentials on disk, nobody knows who owns it.">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><span class="dot"></span>The problem</span>
+      <h2>On-prem jobs are everywhere, and <span class="grad-text">nobody loves them</span></h2>
+      <p class="lead">Cron on a VM, Control-M chains, Jenkins jobs doing ops work. They work until the server is patched, the person leaves or the audit arrives.</p>
+    </div>
+    <div class="compare">
+      <div class="card before reveal">
+        <h3><svg class="ico"><use href="#i-x"/></svg>Today</h3>
+        <ul>
+          <li><svg class="ico"><use href="#i-x"/></svg><span><b>One VM, one point of failure.</b> Patching day means missed runs.</span></li>
+          <li><svg class="ico"><use href="#i-x"/></svg><span><b>Credentials on disk.</b> Shared service accounts, keys in config files.</span></li>
+          <li><svg class="ico"><use href="#i-x"/></svg><span><b>No history.</b> "Did it run last night?" means SSH and grep.</span></li>
+          <li><svg class="ico"><use href="#i-x"/></svg><span><b>Every team rebuilds the same thing.</b> Scheduling, retries, alerts, again and again.</span></li>
+          <li><svg class="ico"><use href="#i-x"/></svg><span><b>Audit pain.</b> Who changed the job? Who can run it?</span></li>
+        </ul>
+      </div>
+      <div class="arrow-col" aria-hidden="true"><span class="ring"><svg class="ico" style="width:28px;height:28px"><use href="#i-arrow"/></svg></span></div>
+      <div class="card after reveal">
+        <h3><svg class="ico"><use href="#i-check"/></svg>On the platform</h3>
+        <ul>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Highly available scheduler</b> on shared AKS, operated by Platform Engineering.</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Identity, not passwords.</b> Entra ID sign-in, workload identity for Azure access.</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Every run visible</b> in the UI, with logs, artifacts and an archive.</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Paved road:</b> retries, DAGs, cron, notifications and templates out of the box.</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Everything in Git:</b> reviewed, versioned, reproducible.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     3. HOW IT WORKS
+     ===================================================================== -->
+<section class="section" id="how" data-title="How it works"
+  data-notes="Click the components as you talk. Key message: one controller and server run in the argo namespace, and each project is an isolated namespace. Git is the only way changes reach the cluster.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Architecture</span>
+      <h2>One platform. <span class="grad-text">Many isolated projects.</span></h2>
+      <p class="lead">A single highly available Argo Workflows install serves every project. Each project gets its own namespace with its own access, quota, network rules and storage. Argo CD delivers everything from Git. Click any component to learn more.</p>
+    </div>
+
+    <div class="card arch reveal">
+      <svg class="arch-svg" viewBox="0 0 1160 560" role="group" aria-label="Architecture diagram">
+        <!-- zones -->
+        <rect class="zone" x="250" y="20" width="660" height="520" rx="22"/>
+        <text class="zone-label" x="272" y="46">Shared AKS cluster</text>
+        <rect class="zone" x="20" y="20" width="200" height="520" rx="22"/>
+        <text class="zone-label" x="40" y="46">Identity &amp; Git</text>
+        <rect class="zone" x="940" y="20" width="200" height="520" rx="22"/>
+        <text class="zone-label" x="960" y="46">Azure services</text>
+
+        <!-- flows (drawn first, under boxes) -->
+        <path class="flow f-user" d="M200 110 C 270 110, 300 150, 348 150"/>
+        <path class="flow f-user" d="M200 205 C 280 205, 300 168, 348 168"/>
+        <path class="flow f-git" d="M200 330 C 245 330, 250 305, 290 305"/>
+        <path class="flow f-git" d="M200 440 C 250 440, 255 322, 290 322"/>
+        <path class="flow f-git" d="M370 270 C 370 245, 400 225, 400 205"/>
+        <path class="flow f-git" d="M330 340 L 330 395"/>
+        <path class="flow f-run" d="M585 185 C 585 300, 382 320, 382 395"/>
+        <path class="flow f-run" d="M585 185 L 585 395"/>
+        <path class="flow f-run" d="M585 185 C 585 300, 782 320, 782 395"/>
+        <path class="flow f-sec" d="M960 110 C 900 110, 870 128, 830 128"/>
+        <path class="flow f-sec" d="M960 210 C 890 210, 870 180, 830 180"/>
+        <path class="flow f-run" d="M960 330 C 920 330, 905 440, 875 440"/>
+        <path class="flow f-run" d="M960 440 C 925 440, 905 490, 875 490"/>
+        <!-- left: identity & git -->
+        <g class="comp" tabindex="0" data-k="users"><rect class="box" x="40" y="80" width="160" height="60" rx="14"/><text class="t1" x="60" y="106">Project users</text><text class="t2" x="60" y="126">UI · CLI · API</text></g>
+        <g class="comp" tabindex="0" data-k="entra"><rect class="box" x="40" y="175" width="160" height="60" rx="14"/><text class="t1" x="60" y="201">Entra ID</text><text class="t2" x="60" y="221">SSO · groups</text></g>
+        <g class="comp" tabindex="0" data-k="prepo"><rect class="box" x="40" y="300" width="160" height="60" rx="14"/><text class="t1" x="60" y="326">Platform repo</text><text class="t2" x="60" y="346">charts · tenants/*</text></g>
+        <g class="comp" tabindex="0" data-k="trepo"><rect class="box" x="40" y="410" width="160" height="60" rx="14"/><text class="t1" x="60" y="436">Project repos</text><text class="t2" x="60" y="456">templates · crons</text></g>
+
+        <!-- middle: cluster -->
+        <g class="comp" tabindex="0" data-k="argocd"><rect class="box" x="290" y="270" width="160" height="70" rx="14"/><text class="t1" x="310" y="300">Argo CD</text><text class="t2" x="310" y="321">GitOps delivery</text></g>
+        <rect class="zone" x="330" y="80" width="500" height="125" rx="16" style="stroke-dasharray:none;fill:rgba(56,189,248,.04);stroke:rgba(56,189,248,.3)"/>
+        <text class="zone-label" x="348" y="102" style="fill:var(--cyan)">ns: argo (platform)</text>
+        <g class="comp" tabindex="0" data-k="server"><rect class="box" x="348" y="115" width="140" height="70" rx="14"/><text class="t1" x="366" y="145">Argo Server</text><text class="t2" x="366" y="166">UI + API · HA</text></g>
+        <g class="comp" tabindex="0" data-k="controller"><rect class="box" x="510" y="115" width="150" height="70" rx="14"/><text class="t1" x="528" y="145">Controller</text><text class="t2" x="528" y="166">schedules pods</text></g>
+        <g class="comp" tabindex="0" data-k="cwft"><rect class="box" x="682" y="115" width="132" height="70" rx="14"/><text class="t1" x="698" y="145">Templates</text><text class="t2" x="698" y="166">paved road</text></g>
+
+        <g class="comp" tabindex="0" data-k="guard"><rect class="box" x="490" y="232" width="400" height="52" rx="14"/><text class="t1" x="510" y="263">Guardrails</text><text class="t2" x="610" y="263">Kyverno · PSA · quotas · network</text></g>
+
+        <!-- tenants -->
+        <g class="comp" tabindex="0" data-k="tenant">
+          <rect class="box tenant" x="290" y="395" width="185" height="125" rx="16"/>
+          <text class="t1" x="308" y="422">awf-team-alpha</text><text class="t2" x="308" y="442">own RBAC · quota</text>
+          <circle class="pod blink" cx="318" cy="480" r="9"/><circle class="pod" cx="346" cy="480" r="9"/><circle class="pod blink" cx="374" cy="480" r="9" style="animation-delay:.8s"/>
+        </g>
+        <g class="comp" tabindex="0" data-k="tenant">
+          <rect class="box tenant b" x="490" y="395" width="185" height="125" rx="16"/>
+          <text class="t1" x="508" y="422">awf-team-beta</text><text class="t2" x="508" y="442">isolated from alpha</text>
+          <circle class="pod b" cx="518" cy="480" r="9"/><circle class="pod b blink" cx="546" cy="480" r="9" style="animation-delay:.4s"/>
+        </g>
+        <g class="comp" tabindex="0" data-k="tenant">
+          <rect class="box tenant c" x="690" y="395" width="185" height="125" rx="16"/>
+          <text class="t1" x="708" y="422">awf-your-project</text><text class="t2" x="708" y="442">one PR away</text>
+          <circle class="pod c blink" cx="718" cy="480" r="9" style="animation-delay:1.2s"/>
+        </g>
+
+        <!-- right: azure -->
+        <g class="comp" tabindex="0" data-k="kv"><rect class="box" x="960" y="80" width="160" height="60" rx="14"/><text class="t1" x="980" y="106">Key Vault</text><text class="t2" x="980" y="126">secrets via ESO</text></g>
+        <g class="comp" tabindex="0" data-k="pg"><rect class="box" x="960" y="180" width="160" height="60" rx="14"/><text class="t1" x="980" y="206">PostgreSQL</text><text class="t2" x="980" y="226">workflow archive</text></g>
+        <g class="comp" tabindex="0" data-k="blob"><rect class="box" x="960" y="300" width="160" height="60" rx="14"/><text class="t1" x="980" y="326">Blob Storage</text><text class="t2" x="980" y="346">project artifacts</text></g>
+        <g class="comp" tabindex="0" data-k="acr"><rect class="box" x="960" y="410" width="160" height="60" rx="14"/><text class="t1" x="980" y="436">Container Registry</text><text class="t2" x="980" y="456">approved images</text></g>
+      </svg>
+      <div class="arch-legend" aria-hidden="true">
+        <span><i style="color:var(--cyan)"></i>User &amp; sign-in</span>
+        <span><i style="color:var(--orange)"></i>Git → Argo CD delivery</span>
+        <span><i style="color:var(--teal)"></i>Workflow execution &amp; data</span>
+        <span><i style="color:var(--amber)"></i>Secrets &amp; archive</span>
+      </div>
+      <div class="arch-info" id="archInfo" aria-live="polite">
+        <div class="badge"><svg class="ico"><use href="#i-search"/></svg></div>
+        <div><h4>Click a component</h4><p>Each box explains what it does and who owns it: the platform team or your project.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     4. CAPABILITIES
+     ===================================================================== -->
+<section class="section" id="features" data-title="What you get"
+  data-notes="This is the value list for the projects. Stress the namespace bundle: they get all of this without opening a single infrastructure ticket.">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><span class="dot"></span>What every project gets</span>
+      <h2>A complete job platform, <span class="grad-text">ready on day one</span></h2>
+    </div>
+    <div class="bento stagger">
+      <div class="card tile span-3" style="--glow:rgba(45,212,191,.16)">
+        <div class="icon" style="background:var(--teal-soft);color:var(--teal)"><svg class="ico"><use href="#i-box"/></svg></div>
+        <h3>Your own namespace</h3>
+        <p>An isolated space with quota, limits, network policies and Pod Security already applied. Nothing to configure, nothing to break.</p>
+        <div class="chips"><span class="chip">ResourceQuota</span><span class="chip">LimitRange</span><span class="chip">NetworkPolicy</span><span class="chip">PSA restricted</span></div>
+      </div>
+      <div class="card tile span-3" style="--glow:rgba(56,189,248,.16)">
+        <div class="icon" style="background:var(--cyan-soft);color:var(--cyan)"><svg class="ico"><use href="#i-key"/></svg></div>
+        <h3>Sign-in with your Entra groups</h3>
+        <p>Admin, developer and viewer roles map to your own security groups. You manage membership; we never hand out passwords.</p>
+        <div class="chips"><span class="chip">SSO</span><span class="chip">group-based RBAC</span><span class="chip">CI tokens</span></div>
+      </div>
+      <div class="card tile span-2" style="--glow:rgba(251,146,60,.16)">
+        <div class="icon" style="background:var(--orange-soft);color:var(--orange)"><svg class="ico"><use href="#i-clock"/></svg></div>
+        <h3>Schedules &amp; DAGs</h3>
+        <p>CronWorkflows with time zones and no overlapping runs. DAGs with dependencies and retries.</p>
+      </div>
+      <div class="card tile span-2" style="--glow:rgba(52,211,153,.16)">
+        <div class="icon" style="background:var(--green-soft);color:var(--green)"><svg class="ico"><use href="#i-db"/></svg></div>
+        <h3>Artifacts &amp; history</h3>
+        <p>Outputs flow to your own Blob container; every run is archived and searchable.</p>
+      </div>
+      <div class="card tile span-2" style="--glow:rgba(251,191,36,.16)">
+        <div class="icon" style="background:var(--amber-soft);color:var(--amber)"><svg class="ico"><use href="#i-cloud"/></svg></div>
+        <h3>Azure without keys</h3>
+        <p>Workload identity lets jobs reach your storage and Key Vault. No keys in the cluster.</p>
+      </div>
+      <div class="card tile span-4" style="--glow:rgba(45,212,191,.14)">
+        <div class="icon" style="background:var(--teal-soft);color:var(--teal)"><svg class="ico"><use href="#i-git"/></svg></div>
+        <h3>Your workflows, your repo</h3>
+        <p>We create a scoped Argo CD project that syncs your repository into your namespace only. It can deliver workflow definitions, schedules, config and secret references, and nothing else.</p>
+        <div class="chips"><span class="chip">WorkflowTemplate</span><span class="chip">CronWorkflow</span><span class="chip">ConfigMap</span><span class="chip">ExternalSecret</span></div>
+      </div>
+      <div class="card tile span-2" style="--glow:rgba(56,189,248,.14)">
+        <div class="icon" style="background:var(--cyan-soft);color:var(--cyan)"><svg class="ico"><use href="#i-bell"/></svg></div>
+        <h3>Paved-road templates</h3>
+        <p>Platform templates for container jobs in small, medium and large sizes, plus exit notifications to Teams or Slack.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     5. ACCESS
+     ===================================================================== -->
+<section class="section" id="access" data-title="Access & SSO"
+  data-notes="Switch personas live. Show that a Team Alpha developer sees nothing of Team Beta, and that an unassigned user sees nothing at all. Then play the SSO sequence.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Identity &amp; access</span>
+      <h2>Everyone sees <span class="grad-text">exactly what they should</span></h2>
+      <p class="lead">Access is driven by Entra ID group membership and evaluated per namespace. Pick a persona to see what they can do.</p>
+    </div>
+
+    <div class="explorer reveal">
+      <div class="card personas" role="group" aria-label="Choose a persona" id="personas"></div>
+      <div class="card access">
+        <div class="access-head">
+          <h3 id="personaTitle">Team Alpha developer</h3>
+          <span class="rule" id="personaRule">rule: 'grp-awf-team-alpha-dev' in groups</span>
+        </div>
+        <div class="ns-grid" id="nsGrid"></div>
+        <p class="access-note" id="personaNote"></p>
+      </div>
+    </div>
+
+    <div class="card seq reveal">
+      <div class="seq-top">
+        <div><h3>What happens when you sign in</h3><p class="lead" style="font-size:15px">Group claims from Entra ID pick a service account in the namespace you open.</p></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-primary" id="seqPlay" type="button"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+          <button class="btn btn-ghost" id="seqReset" type="button" aria-label="Reset sequence"><svg class="ico"><use href="#i-reset"/></svg></button>
+        </div>
+      </div>
+      <div class="lanes" aria-hidden="true">
+        <div class="lane">You<small>browser</small></div>
+        <div class="lane">Argo Server<small>ns argo</small></div>
+        <div class="lane">Entra ID<small>OIDC</small></div>
+        <div class="lane">Kubernetes<small>RBAC</small></div>
+      </div>
+      <ol class="steps" id="steps">
+        <li class="step"><span class="n">1</span><p><b>You open</b> <code>/workflows/awf-team-alpha</code> and click Login.</p></li>
+        <li class="step"><span class="n">2</span><p><b>Redirect to Entra ID</b>, where you sign in with your normal corporate account and MFA.</p></li>
+        <li class="step"><span class="n">3</span><p><b>Entra returns an ID token</b> including your security group IDs.</p></li>
+        <li class="step"><span class="n">4</span><p><b>The server checks the namespace you opened</b>, evaluating each service account's <code>rbac-rule</code> against your groups.</p></li>
+        <li class="step"><span class="n">5</span><p><b>Highest precedence match wins</b>: admin (20) › developer (10) › viewer (5). No match: the no-rights default.</p></li>
+        <li class="step"><span class="n">6</span><p><b>Kubernetes RBAC enforces it</b>. You see and act on your project only, and every action is audited.</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     6. GOVERNANCE
+     ===================================================================== -->
+<section class="section" id="governance" data-title="Governance"
+  data-notes="Run the simulator. Start with the default workflow (admitted), then the bad service account and podSpecPatch. These are the exact messages the lab returns. Mention we test this matrix against the live admission webhook.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Governance by default</span>
+      <h2>Guardrails that <span class="grad-text">say no before production does</span></h2>
+      <p class="lead">Policies run at admission, before anything starts. Pick a workflow and send it through the gate. The messages are the real ones from our lab.</p>
+    </div>
+
+    <div class="gate reveal">
+      <div class="card specs" role="group" aria-label="Choose a workflow to submit" id="specs"></div>
+      <div class="card gate-view">
+        <pre class="yaml" id="specYaml" aria-label="Workflow spec"></pre>
+        <div class="pipeline" id="pipeline">
+          <div class="gate-step" data-g="0"><b>Argo CD / API</b>authenticated</div>
+          <div class="gate-step" data-g="1"><b>Kyverno</b>workflow spec</div>
+          <div class="gate-step" data-g="2"><b>Pod admission</b>registry · PSA</div>
+          <div class="gate-step" data-g="3"><b>Runs</b>quota · network</div>
+        </div>
+        <div class="verdict" id="verdict" aria-live="polite">
+          <div class="vi"><svg class="ico"><use href="#i-shield"/></svg></div>
+          <div><h4>Choose a workflow on the left</h4><p>It is checked by the same policies that protect production.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="layers stagger">
+      <div class="card layer"><div class="num">01</div><h4>Smart defaults</h4><p>Non-root, timeouts, cleanup and the default service account are injected for you.</p></div>
+      <div class="card layer"><div class="num">02</div><h4>Pod Security</h4><p>Restricted profile on every project namespace.</p></div>
+      <div class="card layer"><div class="num">03</div><h4>Kyverno</h4><p>Registries, service accounts, no podSpecPatch, maximum runtime.</p></div>
+      <div class="card layer"><div class="num">04</div><h4>Capacity</h4><p>Quota, limits and a per-namespace limit on parallel workflows.</p></div>
+      <div class="card layer"><div class="num">05</div><h4>Network</h4><p>Default deny, with explicit egress only.</p></div>
+      <div class="card layer"><div class="num">06</div><h4>GitOps scope</h4><p>Project repos can deliver only approved kinds to their own namespace.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     7. ONBOARDING
+     ===================================================================== -->
+<section class="section" id="onboard" data-title="Onboarding"
+  data-notes="The file on the right is the whole onboarding request. Validation rejects a bad name, quota above the platform maximum or a repo outside our org before anything is deployed. Prod is a separate PR after a dev soak.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Onboarding</span>
+      <h2>From request to first run <span class="grad-text">in one pull request</span></h2>
+      <p class="lead">Typically 1–3 business days, mostly for identity and storage prerequisites. After that, everything is automatic.</p>
+    </div>
+    <div class="journey">
+      <ol class="timeline" id="timeline">
+        <span class="bar" id="tlBar" aria-hidden="true"></span>
+        <li class="tl reveal"><span class="dot">1</span><div><h4>Request <span class="who t">Project</span></h4><p>Tell us the project name, owner, cost center and expected workload through the Ops catalog.</p></div></li>
+        <li class="tl reveal"><span class="dot">2</span><div><h4>Prerequisites <span class="who p">Platform</span></h4><p>Entra groups, managed identity, storage container and an optional Key Vault, all created through IaC.</p></div></li>
+        <li class="tl reveal"><span class="dot">3</span><div><h4>One values file <span class="who t">Project</span></h4><p>Copy the template, fill it in and open a pull request. Validation runs in CI.</p></div></li>
+        <li class="tl reveal"><span class="dot">4</span><div><h4>Review &amp; merge <span class="who p">Platform</span></h4><p>CODEOWNERS: platform plus your own approvers.</p></div></li>
+        <li class="tl reveal"><span class="dot">5</span><div><h4>Namespace ready <span class="who a">Automatic</span></h4><p>Argo CD creates the namespace, roles, quota, network rules, storage config and your scoped GitOps project.</p></div></li>
+        <li class="tl reveal"><span class="dot">6</span><div><h4>Ship workflows <span class="who t">Project</span></h4><p>Push templates and schedules to your repo; they sync to your namespace only.</p></div></li>
+        <li class="tl reveal"><span class="dot">7</span><div><h4>Promote to prod <span class="who p">Platform</span> <span class="who t">Project</span></h4><p>After a week in dev with clean policy reports, the same file goes to prod.</p></div></li>
+      </ol>
+      <div class="card code-card reveal">
+        <div class="code-head"><span class="d" style="background:#F87171"></span><span class="d" style="background:#FBBF24"></span><span class="d" style="background:#34D399"></span><span>tenants/dev/team-gamma/values.yaml</span></div>
+        <pre class="code" id="typeCode" aria-label="Example onboarding file"></pre>
+        <div class="code-foot"><span class="chip ok">schema validated</span><span class="chip ok">quota ≤ platform max</span><span class="chip ok">repo allow-listed</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     8. RESPONSIBILITIES
+     ===================================================================== -->
+<section class="section" id="roles" data-title="Who does what"
+  data-notes="This is the shared responsibility contract. Projects keep ownership of what runs; we own the service and its safety. The full RACI lives in docs/responsibilities.md.">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><span class="dot"></span>Shared responsibility</span>
+      <h2>Clear lines. <span class="grad-text">No surprises.</span></h2>
+      <p class="lead">We run the service and its guardrails. You own what runs inside your namespace.</p>
+    </div>
+    <div class="split">
+      <div class="card side platform reveal">
+        <div class="side-head"><span class="icon" style="background:var(--teal-soft);color:var(--teal)"><svg class="ico"><use href="#i-layers"/></svg></span><div><h3>Platform Engineering</h3><small>runs the service</small></div></div>
+        <ul class="resp stagger">
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Install, upgrade, scale</b> Argo Workflows, with high availability and an archive</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>SSO &amp; RBAC model</b>: the Entra app and per-namespace personas</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Guardrails</b>: policies, quotas, network rules, Pod Security</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Monitoring &amp; on-call</b> for the service itself</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Paved-road templates</b> &amp; upgrade notices</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Onboarding &amp; offboarding</b>, including identities and storage</span></li>
+        </ul>
+      </div>
+      <div class="card side project reveal">
+        <div class="side-head"><span class="icon" style="background:var(--amber-soft);color:var(--amber)"><svg class="ico"><use href="#i-users"/></svg></span><div><h3>Your project</h3><small>owns what runs</small></div></div>
+        <ul class="resp stagger">
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Images</b>: build, scan and push to the approved registry</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Workflow definitions</b> and schedules in your repo</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Group membership</b>: who is admin, developer or viewer</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Job correctness</b>: idempotent and safe to retry</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Job-level alerts</b> and business SLAs</span></li>
+          <li><svg class="ico"><use href="#i-check"/></svg><span><b>Your data</b>: artifacts, secrets, retention</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="card shared reveal">
+      <p><b style="color:var(--text)">Escalation is simple:</b> if the platform is down for everyone, it's ours. If one workflow fails or a policy says no, start with your team. We're one message away in the support channel.</p>
+      <span class="chip warn">Full RACI · docs/responsibilities.md</span>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     9. MIGRATION
+     ===================================================================== -->
+<section class="section" id="migrate" data-title="Migration recipe"
+  data-notes="Most on-prem jobs map one-to-one. Show the crontab line turning into a CronWorkflow. Concurrency policy Forbid matches what people expect from cron.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Migration recipe</span>
+      <h2>Your job, <span class="grad-text">translated</span></h2>
+      <p class="lead">Most on-prem jobs map one-to-one onto Argo concepts.</p>
+    </div>
+    <div class="mhead"><span>On-prem today</span><span></span><span>On the platform</span></div>
+    <div class="migrate stagger">
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-clock"/></svg><div><b>crontab / Control-M</b><small>0 2 * * * run.sh</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-clock"/></svg><div><b>CronWorkflow</b><small>schedules · timezone · concurrencyPolicy</small></div></div></div>
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-terminal"/></svg><div><b>Shell script on a VM</b><small>/opt/etl/run.sh</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-box"/></svg><div><b>Container image + WorkflowTemplate</b><small>or the platform container-job template</small></div></div></div>
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-flow"/></svg><div><b>Job chains</b><small>job B after job A</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-flow"/></svg><div><b>DAG with depends</b><small>parallel where possible</small></div></div></div>
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-key"/></svg><div><b>Credentials file on the VM</b><small>~/.config/secret</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-key"/></svg><div><b>Key Vault → ExternalSecret</b><small>or workload identity, with no secret at all</small></div></div></div>
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-file"/></svg><div><b>Output files on a share</b><small>\\fileserver\out</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-db"/></svg><div><b>Output artifacts</b><small>stored in your Blob container automatically</small></div></div></div>
+      <div class="mrow"><div class="mcell"><svg class="ico"><use href="#i-bell"/></svg><div><b>Email on failure</b><small>MAILTO=…</small></div></div><div class="marrow"><svg class="ico"><use href="#i-arrow"/></svg></div><div class="mcell to"><svg class="ico"><use href="#i-bell"/></svg><div><b>onExit + platform-exit-notify</b><small>Teams / Slack webhook</small></div></div></div>
+    </div>
+    <div class="diff reveal">
+      <div><p class="lbl">Before · crontab</p><pre><span class="c"># m h dom mon dow  command</span>
+<span class="r">0 2 * * *  /opt/etl/run.sh --date=$(date -d yesterday +%F)</span>
+<span class="c"># logs: /var/log/etl.log (if the disk isn't full)</span></pre></div>
+      <div><p class="lbl">After · CronWorkflow (in your repo)</p><pre><span class="k">kind:</span> CronWorkflow
+<span class="k">metadata:</span> { <span class="k">name:</span> nightly-etl }
+<span class="k">spec:</span>
+  <span class="k">schedules:</span> [<span class="s">"0 2 * * *"</span>]
+  <span class="k">timezone:</span> <span class="s">Europe/Zurich</span>
+  <span class="k">concurrencyPolicy:</span> <span class="s">Forbid</span>
+  <span class="k">workflowSpec:</span>
+    <span class="k">workflowTemplateRef:</span> { <span class="k">name:</span> nightly-etl }</pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     10. PROOF
+     ===================================================================== -->
+<section class="section" id="proof" data-title="Proven in the lab"
+  data-notes="This is not a slideware promise. The whole stack runs in our lab, deployed by Argo CD from the platform repo, and these checks run against it. The policy matrix exists because unit tests alone missed a real bug.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Proven, not promised</span>
+      <h2>Running end to end <span class="grad-text">in our lab today</span></h2>
+      <p class="lead">Deployed entirely by Argo CD, with real Entra ID sign-in. Here is a replay of the automated checks we run after every change.</p>
+    </div>
+    <div class="proof">
+      <div class="card term reveal">
+        <div class="code-head"><span class="d" style="background:#F87171"></span><span class="d" style="background:#FBBF24"></span><span class="d" style="background:#34D399"></span><span>scripts/lab/smoke-test.sh</span></div>
+        <div class="term-body" id="term" aria-label="Replay of lab smoke test output"></div>
+      </div>
+      <div class="proof-side">
+        <div class="card ring-card reveal"><svg class="ring-svg" viewBox="0 0 86 86" aria-hidden="true"><circle class="bgc" cx="43" cy="43" r="36"/><circle class="fg" cx="43" cy="43" r="36" data-ring="1"/></svg><div><b>13 / 13</b><span>end-to-end smoke checks</span></div></div>
+        <div class="card ring-card reveal"><svg class="ring-svg" viewBox="0 0 86 86" aria-hidden="true"><circle class="bgc" cx="43" cy="43" r="36"/><circle class="fg" cx="43" cy="43" r="36" data-ring="1"/></svg><div><b>14 / 14</b><span>live admission policy cases</span></div></div>
+        <div class="card ring-card reveal"><svg class="ring-svg" viewBox="0 0 86 86" aria-hidden="true"><circle class="bgc" cx="43" cy="43" r="36"/><circle class="fg" cx="43" cy="43" r="36" data-ring="1" style="stroke:var(--cyan)"/></svg><div><b>CI green</b><span>schema validation + 11 policy tests on every change</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     11. CATALOG
+     ===================================================================== -->
+<section class="section" id="catalog" data-title="Ops service catalog"
+  data-notes="Workflows is one more card in the Ops catalog, using the same onboarding motion as our other services. The other cards here are placeholders; replace them with the real catalog entries.">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow"><span class="dot"></span>Part of the Ops service catalog</span>
+      <h2>One more service, <span class="grad-text">the same simple onboarding</span></h2>
+      <p class="lead">Argo Workflows joins the platform services you already know. Request it the same way.</p>
+    </div>
+    <div class="card catalog reveal">
+      <div class="cat-top">
+        <h3>Ops service catalog</h3>
+        <div class="search" aria-hidden="true"><svg class="ico" style="width:16px;height:16px"><use href="#i-search"/></svg>Search services…</div>
+      </div>
+      <div class="cat-grid stagger">
+        <article class="svc featured" id="catalog-card">
+          <div class="row"><span class="si"><svg class="ico"><use href="#i-flow"/></svg></span><span class="new">NEW</span></div>
+          <h4>Argo Workflows</h4>
+          <p>Batch jobs, schedules and pipelines in your own secure namespace. SSO, GitOps and guardrails included.</p>
+          <div class="meta"><span class="chip ok">GA in dev</span><span class="chip">1–3 days</span><span class="chip">self-service PR</span></div>
+          <a class="go" href="#onboard">Request onboarding <svg class="ico" style="width:16px;height:16px"><use href="#i-arrow"/></svg></a>
+        </article>
+        <article class="svc"><div class="row"><span class="si"><svg class="ico"><use href="#i-git"/></svg></span></div><h4>GitOps delivery</h4><p>Deploy applications to the shared cluster with Argo CD.</p><div class="meta"><span class="chip">example</span></div></article>
+        <article class="svc"><div class="row"><span class="si"><svg class="ico"><use href="#i-chart"/></svg></span></div><h4>Observability</h4><p>Metrics, dashboards and alert routing for your apps.</p><div class="meta"><span class="chip">example</span></div></article>
+        <article class="svc"><div class="row"><span class="si"><svg class="ico"><use href="#i-key"/></svg></span></div><h4>Secrets management</h4><p>Key Vault integration with External Secrets.</p><div class="meta"><span class="chip">example</span></div></article>
+        <article class="svc"><div class="row"><span class="si"><svg class="ico"><use href="#i-shield"/></svg></span></div><h4>Policy &amp; governance</h4><p>Cluster guardrails and policy exceptions.</p><div class="meta"><span class="chip">example</span></div></article>
+        <article class="svc"><div class="row"><span class="si"><svg class="ico"><use href="#i-box"/></svg></span></div><h4>Container registry</h4><p>Approved images, scanning and mirroring.</p><div class="meta"><span class="chip">example</span></div></article>
+      </div>
+      <p class="cat-note">Cards marked "example" are placeholders. Replace them with your real catalog entries. The highlighted card (<code class="mono">#catalog-card</code>) can be copied into the Ops page as-is.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     12. FAQ + CTA
+     ===================================================================== -->
+<section class="section" id="faq" data-title="FAQ"
+  data-notes="Use these to handle typical objections. The cost answer depends on our chargeback model; adjust it before external sessions.">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <span class="eyebrow"><span class="dot"></span>Questions we hear</span>
+      <h2>Frequently asked</h2>
+    </div>
+    <div class="faq reveal">
+      <details><summary>Do we need Kubernetes knowledge?<svg class="ico"><use href="#i-plus"/></svg></summary><p>Not much. You write YAML templates (we provide examples and paved-road templates) and use the UI. The cluster, upgrades, networking and security are ours.</p></details>
+      <details><summary>Can other projects see our jobs or data?<svg class="ico"><use href="#i-plus"/></svg></summary><p>No. Access is evaluated per namespace from your Entra groups, artifacts go to your own storage, and network policies deny cross-namespace traffic by default.</p></details>
+      <details><summary>How do we run jobs from our CI pipeline?<svg class="ico"><use href="#i-plus"/></svg></summary><p>Every namespace gets a CI token scoped to submitting workflows from your templates. Call the Argo API or CLI from Azure DevOps, GitHub Actions or Jenkins.</p></details>
+      <details><summary>What if our image runs as root?<svg class="ico"><use href="#i-plus"/></svg></summary><p>Pods run under the restricted Pod Security profile, so images must run as non-root. Most images just need a USER line; we help with the first migration.</p></details>
+      <details><summary>Can we reach on-prem databases?<svg class="ico"><use href="#i-plus"/></svg></summary><p>Yes. Declare the destination in your onboarding file; the network rule is added for your namespace only, subject to firewall approval.</p></details>
+      <details><summary>How is it charged?<svg class="ico"><use href="#i-plus"/></svg></summary><p>Namespaces carry cost-center labels and quota, so cost is attributed per project. The exact chargeback model follows our standard platform pricing.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="start" data-title="Get started"
+  data-notes="Close with the ask: pick one job to pilot in dev this month.">
+  <div class="wrap">
+    <div class="card cta reveal">
+      <span class="eyebrow"><span class="dot"></span>Pilot in dev this month</span>
+      <h2>Pick one job. <span class="grad-text">We'll help you move it.</span></h2>
+      <p class="lead">Start with a single nightly job in dev. If it's not easier than what you have today, you've lost nothing.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#catalog"><svg class="ico"><use href="#i-rocket"/></svg>Request onboarding</a>
+        <a class="btn btn-ghost" href="#onboard"><svg class="ico"><use href="#i-file"/></svg>See the onboarding file</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Argo Workflows Platform Service · Platform Engineering</span>
+    <span>Tip: press <kbd>P</kbd> to present, <kbd>←</kbd> <kbd>→</kbd> to navigate, <kbd>N</kbd> for speaker notes</span>
+  </div>
+</footer>
+
+<div class="hud" id="hud" role="toolbar" aria-label="Presentation controls">
+  <button type="button" id="prevBtn" aria-label="Previous section"><svg class="ico"><use href="#i-left"/></svg></button>
+  <span class="count" id="slideCount">1 / 1</span>
+  <button type="button" id="nextBtn" aria-label="Next section"><svg class="ico"><use href="#i-right"/></svg></button>
+  <button type="button" id="notesBtn" aria-label="Toggle speaker notes" aria-pressed="false"><svg class="ico"><use href="#i-notes"/></svg></button>
+  <button type="button" id="exitBtn" aria-label="Exit presentation"><svg class="ico"><use href="#i-exit"/></svg></button>
+</div>
+<aside class="notes" id="notes" aria-live="polite"><h5>Speaker notes · <span id="notesTitle"></span></h5><p id="notesText"></p></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sleep = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const icon = (id, size) => `<svg class="ico"${size ? ` style="width:${size}px;height:${size}px"` : ''}><use href="#${id}"/></svg>`;
+
+  /* ---------- nav, progress, active link ---------- */
+  const nav = $('#nav'), progress = $('#progress');
+  const links = $$('.nav-links a');
+  const onScroll = () => {
+    nav.classList.toggle('scrolled', scrollY > 10);
+    const h = document.documentElement.scrollHeight - innerHeight;
+    progress.style.width = (h > 0 ? (scrollY / h) * 100 : 0) + '%';
+  };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  const secObs = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  $$('section[id]').forEach(s => secObs.observe(s));
+
+  /* ---------- reveal on scroll + one-shot hooks ---------- */
+  const hooks = new Map();
+  const onceVisible = (el, fn) => hooks.set(el, fn);
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    const fn = hooks.get(e.target); if (fn) { hooks.delete(e.target); fn(); }
+    io.unobserve(e.target);
+  }), { threshold: .15 });
+  $$('.reveal,.stagger').forEach(el => io.observe(el));
+  const watch = (el, fn) => { onceVisible(el, fn); io.observe(el); };
+
+  /* ---------- counters ---------- */
+  $$('[data-count]').forEach(el => {
+    const target = +el.dataset.count; el.textContent = '0';
+    watch(el.closest('.stat'), () => {
+      if (reduced || target === 0) { el.textContent = target; return; }
+      const t0 = performance.now(), d = 1100;
+      const tick = t => { const p = Math.min(1, (t - t0) / d); el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  });
+
+  /* ---------- hero DAG run loop ---------- */
+  const runLog = $('#runLog'), st = $('#runStatus'), stText = $('#runStatusText');
+  const n = [$('#n1'), $('#n2'), $('#n3')], e1 = $('#e1'), e2 = $('#e2'), art = $('#art');
+  const setNode = (el, s) => { el.classList.remove('pending', 'running', 'done'); el.classList.add(s); };
+  const log = (html) => { const line = document.createElement('div'); line.innerHTML = html; runLog.appendChild(line); while (runLog.children.length > 6) runLog.firstChild.remove(); };
+  const ts = () => new Date().toTimeString().slice(0, 8);
+  async function runLoop() {
+    for (;;) {
+      runLog.innerHTML = ''; n.forEach(x => setNode(x, 'pending')); [e1, e2].forEach(x => x.setAttribute('class', 'edge'));
+      st.className = 'status running'; stText.textContent = 'Running'; art.setAttribute('opacity', '0');
+      log(`<span class="t">${ts()}</span> submitted by <span class="c">cron</span> · schedule 0 2 * * *`);
+      await sleep(700); setNode(n[0], 'running'); log(`<span class="t">${ts()}</span> extract  <span class="c">Running</span>`);
+      await sleep(1500); setNode(n[0], 'done'); log(`<span class="t">${ts()}</span> extract  <span class="g">Succeeded</span> · <span class="o">rows.csv</span> → blob`);
+      e1.setAttribute('class', 'edge flow'); await sleep(500); setNode(n[1], 'running');
+      log(`<span class="t">${ts()}</span> transform <span class="c">Running</span> · platform-container-job`);
+      await sleep(1600); setNode(n[1], 'done'); e1.setAttribute('class', 'edge passed');
+      log(`<span class="t">${ts()}</span> transform <span class="g">Succeeded</span>`);
+      e2.setAttribute('class', 'edge flow'); art.setAttribute('opacity', '1');
+      if (!reduced) { art.animate([{ cx: 150 }, { cx: 400 }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' }); }
+      await sleep(900); art.setAttribute('opacity', '0'); setNode(n[2], 'running');
+      log(`<span class="t">${ts()}</span> load     <span class="c">Running</span> · artifact <span class="o">data</span> in`);
+      await sleep(1400); setNode(n[2], 'done'); e2.setAttribute('class', 'edge passed');
+      log(`<span class="t">${ts()}</span> load     <span class="g">Succeeded</span> · loaded 100 rows`);
+      st.className = 'status done'; stText.textContent = 'Succeeded';
+      log(`<span class="t">${ts()}</span> workflow <span class="g">Succeeded</span> · archived`);
+      await sleep(3800);
+      if (reduced) return;
+    }
+  }
+  runLoop();
+
+  /* ---------- architecture info ---------- */
+  const ARCH = {
+    users:{i:'i-users',t:'Project users',d:'Developers, operators and CI pipelines use the UI, the argo CLI or the REST API. Humans sign in with SSO; pipelines use a namespace-scoped token.',o:'Project'},
+    entra:{i:'i-key',t:'Entra ID',d:'Corporate sign-in with MFA. Group membership (admin, developer, viewer per project) decides what you can do, and it is managed by your project.',o:'Platform app · project groups'},
+    prepo:{i:'i-git',t:'Platform repository',d:'The source of truth for the service: Helm charts, policies and one values file per project per environment. Onboarding is a pull request here.',o:'Platform'},
+    trepo:{i:'i-git',t:'Project repositories',d:'Your WorkflowTemplates, CronWorkflows and config. Argo CD syncs them into your namespace only, and only allowed kinds.',o:'Project'},
+    argocd:{i:'i-rocket',t:'Argo CD',d:'Delivers everything from Git in ordered waves: platform, then policies, then projects. Nothing is applied by hand.',o:'Platform'},
+    server:{i:'i-eye',t:'Argo Server',d:'The UI and API. It checks your identity and picks a per-namespace service account from your Entra groups. Runs highly available behind the shared ingress.',o:'Platform'},
+    controller:{i:'i-cpu',t:'Workflow controller',d:'Schedules every workflow step as a pod in the project namespace. It runs with leader election and has global and per-project concurrency limits.',o:'Platform'},
+    cwft:{i:'i-layers',t:'Platform templates',d:'Reusable ClusterWorkflowTemplates such as container jobs in three sizes and exit notifications. The easy path is also the compliant path.',o:'Platform'},
+    guard:{i:'i-shield',t:'Guardrails',d:'Kyverno policies, Pod Security, quotas and network policies. They check every workflow and pod at admission, before it runs.',o:'Platform'},
+    tenant:{i:'i-box',t:'Project namespace',d:'Your isolated space: roles mapped to your groups, quota, default-deny network, your own artifact storage and identity. Other projects cannot see in.',o:'Platform creates it · project uses it'},
+    kv:{i:'i-key',t:'Key Vault',d:'Secrets never live in Git. External Secrets syncs them from Key Vault, both for the platform (SSO, database) and optionally per project.',o:'Platform · project vault'},
+    pg:{i:'i-db',t:'PostgreSQL archive',d:'Every finished workflow is archived for history and audit, after it has been cleaned out of the cluster.',o:'Platform'},
+    blob:{i:'i-db',t:'Blob storage',d:'Each project has its own container for artifacts and logs. Pods reach it with workload identity, so no storage keys are needed.',o:'Project data · platform provisions'},
+    acr:{i:'i-box',t:'Container registry',d:'Only images from approved registries may run. Projects build, scan and push their job images here.',o:'Platform registry · project images'}
+  };
+  const info = $('#archInfo');
+  $$('.arch-svg .comp').forEach(g => {
+    const show = () => {
+      const a = ARCH[g.dataset.k]; if (!a) return;
+      $$('.arch-svg .comp').forEach(x => x.classList.toggle('on', x.dataset.k === g.dataset.k));
+      info.innerHTML = `<div class="badge">${icon(a.i)}</div><div><h4>${a.t}</h4><p>${a.d}</p><div class="own"><span class="chip ${a.o.startsWith('Project') ? 'warn' : 'ok'}">Owner: ${a.o}</span></div></div>`;
+    };
+    g.setAttribute('role', 'button'); g.setAttribute('aria-label', (ARCH[g.dataset.k] || {}).t || '');
+    g.addEventListener('click', show); g.addEventListener('focus', show);
+    g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(); } });
+  });
+
+  /* ---------- persona explorer ---------- */
+  const ACT = ['View workflows & logs', 'Submit · stop · retry runs', 'Edit templates in UI'];
+  const P = [
+    {id:'adev',name:'Team Alpha developer',sub:'grp-awf-team-alpha-dev',av:'AD',c:'var(--teal)',rule:"'grp-awf-team-alpha-dev' in groups → sso-developer (10)",
+      ns:{alpha:[1,1,0],beta:[0,0,0]},note:'Developers operate runs. Templates and schedules come from Git, so edits there go through review.'},
+    {id:'aadmin',name:'Team Alpha admin',sub:'grp-awf-team-alpha-admin',av:'AA',c:'var(--teal)',rule:"'grp-awf-team-alpha-admin' in groups → sso-admin (20)",
+      ns:{alpha:[1,1,1],beta:[0,0,0]},note:'Admins manage everything inside their own namespace, and nothing outside it.'},
+    {id:'bdev',name:'Team Beta developer',sub:'grp-awf-team-beta-dev',av:'BD',c:'var(--blue)',rule:"'grp-awf-team-beta-dev' in groups → sso-developer (10)",
+      ns:{alpha:[0,0,0],beta:[1,1,0]},note:'The mirror image: Team Beta never sees Team Alpha.'},
+    {id:'ci',name:'CI pipeline token',sub:'awf-team-alpha/ci-submitter',av:'CI',c:'var(--amber)',rule:'Bearer token · Role awf-ci-submitter',
+      ns:{alpha:[1,1,0],beta:[0,0,0]},note:'Machines get a namespace-scoped token: they can submit from templates and follow logs. Rotate it by deleting the secret.'},
+    {id:'support',name:'Platform support',sub:'grp-awf-platform-support',av:'PS',c:'var(--cyan)',rule:"fallback in ns argo → sso-platform-support (50)",
+      ns:{alpha:[1,0,0],beta:[1,0,0]},note:'Read-only across projects, to help troubleshoot.'},
+    {id:'padmin',name:'Platform admin',sub:'grp-awf-platform-admin',av:'PA',c:'var(--cyan)',rule:"fallback in ns argo → sso-platform-admin (100)",
+      ns:{alpha:[1,1,1],beta:[1,1,1]},note:'The operators of the service. Everyday changes still go through Git.'},
+    {id:'none',name:'Anyone else',sub:'signed in, no project group',av:'?',c:'var(--dim)',rule:"no match → sso-default (0) · read platform templates only",
+      ns:{alpha:[0,0,0],beta:[0,0,0]},note:'Signing in is not access. Without a project group you see nothing.'}
+  ];
+  const pWrap = $('#personas'), grid = $('#nsGrid');
+  pWrap.innerHTML = P.map((p, i) => `<button class="persona" type="button" data-i="${i}" aria-pressed="${i === 0}">
+      <span class="avatar" style="background:color-mix(in srgb, ${p.c} 18%, transparent);color:${p.c}">${p.av}</span>
+      <span><b>${p.name}</b><small>${p.sub}</small></span></button>`).join('');
+  const renderPersona = i => {
+    const p = P[i];
+    $$('.persona', pWrap).forEach(b => b.setAttribute('aria-pressed', b.dataset.i == i));
+    $('#personaTitle').textContent = p.name; $('#personaRule').textContent = 'rule: ' + p.rule; $('#personaNote').innerHTML = icon('i-eye') + `<span>${p.note}</span>`;
+    grid.innerHTML = ['alpha', 'beta'].map(k => {
+      const perms = p.ns[k], any = perms.some(Boolean);
+      return `<div class="ns-card ${any ? 'granted' : 'denied'}">
+        <div class="ns-top"><span class="ns-name">awf-team-${k}</span><span class="lock" aria-label="${any ? 'access' : 'no access'}">${icon(any ? 'i-unlock' : 'i-lock', 16)}</span></div>
+        ${ACT.map((a, j) => `<div class="perm"><span>${a}</span><span class="chip ${perms[j] ? 'ok' : 'no'}">${perms[j] ? icon('i-check', 13) + 'allowed' : icon('i-x', 13) + 'forbidden'}</span></div>`).join('')}
+      </div>`;
+    }).join('');
+  };
+  pWrap.addEventListener('click', ev => { const b = ev.target.closest('.persona'); if (b) renderPersona(+b.dataset.i); });
+  renderPersona(0);
+
+  /* ---------- SSO sequence ---------- */
+  const steps = $$('#steps .step'); let seqRun = 0;
+  const seqReset = () => { seqRun++; steps.forEach(s => s.classList.remove('on', 'current')); };
+  const seqPlay = async () => {
+    const id = ++seqRun; steps.forEach(s => s.classList.remove('on', 'current'));
+    for (const s of steps) { if (id !== seqRun) return; steps.forEach(x => x.classList.remove('current')); s.classList.add('on', 'current'); await sleep(1100); }
+    steps.forEach(x => x.classList.remove('current'));
+  };
+  $('#seqPlay').addEventListener('click', seqPlay); $('#seqReset').addEventListener('click', seqReset);
+  watch($('.seq'), () => setTimeout(seqPlay, 400));
+
+  /* ---------- policy gate ---------- */
+  const SPECS = [
+    {k:'Default workflow',d:'Uses platform defaults',tag:'var(--green)',fail:-1,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">metadata:</span> { <span class="k">namespace:</span> awf-team-alpha }\n<span class="k">spec:</span>\n  <span class="k">workflowTemplateRef:</span> { <span class="k">name:</span> nightly-etl }\n  <span class="c"># serviceAccountName omitted → wf-executor</span>`,
+      v:['Admitted · Succeeded','Runs as wf-executor, non-root, with a 24h deadline, TTL clean-up and archiving: all injected by the platform.']},
+    {k:'serviceAccountName: sso-admin',d:'Borrow a more powerful identity',tag:'var(--red)',fail:1,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">spec:</span>\n  <span class="bad"><span class="k">serviceAccountName:</span> sso-admin</span>\n  <span class="k">entrypoint:</span> main`,
+      v:['Denied by Kyverno','serviceAccountName must be one of wf-executor, wf-* (omit it to use the platform default "wf-executor").']},
+    {k:'podSpecPatch',d:'Bypass defaults with a raw patch',tag:'var(--red)',fail:1,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">spec:</span>\n  <span class="bad"><span class="k">podSpecPatch:</span> <span class="s">'{"hostNetwork": true}'</span></span>\n  <span class="k">entrypoint:</span> main`,
+      v:['Denied by Kyverno','podSpecPatch is not allowed on the shared platform. Use template fields (resources, nodeSelector, ...) instead.']},
+    {k:'activeDeadlineSeconds: 172800',d:'A job that may run for two days',tag:'var(--red)',fail:1,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">spec:</span>\n  <span class="bad"><span class="k">activeDeadlineSeconds:</span> 172800</span>\n  <span class="k">entrypoint:</span> main`,
+      v:['Denied by Kyverno (prod)','activeDeadlineSeconds may not exceed 86400 seconds. Request an exception if a job legitimately needs longer.']},
+    {k:'image: ghcr.io/random/tool',d:'Image from an unapproved registry',tag:'var(--red)',fail:2,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">spec:</span>\n  <span class="k">templates:</span>\n  - <span class="k">container:</span>\n      <span class="bad"><span class="k">image:</span> ghcr.io/random/tool:latest</span>`,
+      v:['Pod blocked at admission','All images must come from an approved registry. Mirror the image into an approved ACR.']},
+    {k:'Over quota fan-out',d:'500 parallel pods at once',tag:'var(--amber)',fail:3,
+      y:`<span class="k">kind:</span> Workflow\n<span class="k">spec:</span>\n  <span class="k">templates:</span>\n  - <span class="k">name:</span> fan-out\n    <span class="bad"><span class="k">withSequence:</span> { <span class="k">count:</span> <span class="s">"500"</span> }</span>`,
+      v:['Throttled, not broken','Pods beyond the namespace quota wait; extra workflows queue at the per-namespace parallelism limit. Neighbours are unaffected.']}
+  ];
+  const sWrap = $('#specs'), yaml = $('#specYaml'), verdict = $('#verdict'), gSteps = $$('#pipeline .gate-step');
+  sWrap.innerHTML = SPECS.map((s, i) => `<button class="spec" type="button" data-i="${i}" aria-pressed="false"><span class="tag" style="background:${s.tag}"></span><span><span class="k">${esc(s.k)}</span><small>${s.d}</small></span></button>`).join('');
+  let gateRun = 0;
+  const runGate = async i => {
+    const s = SPECS[i], id = ++gateRun;
+    $$('.spec', sWrap).forEach(b => b.setAttribute('aria-pressed', b.dataset.i == i));
+    yaml.innerHTML = s.y; verdict.className = 'verdict';
+    verdict.innerHTML = `<div class="vi">${icon('i-shield')}</div><div><h4>Checking…</h4><p>admission in progress</p></div>`;
+    gSteps.forEach(g => g.className = 'gate-step');
+    for (let g = 0; g < gSteps.length; g++) {
+      if (id !== gateRun) return;
+      gSteps[g].classList.add('scan'); await sleep(420); gSteps[g].classList.remove('scan');
+      if (g === s.fail) {
+        gSteps[g].classList.add(s.fail === 3 ? 'scan' : 'fail');
+        verdict.className = 'verdict ' + (s.fail === 3 ? '' : 'no');
+        verdict.innerHTML = `<div class="vi">${icon(s.fail === 3 ? 'i-gauge' : 'i-x')}</div><div><h4>${s.v[0]}</h4><p>${esc(s.v[1])}</p></div>`;
+        return;
+      }
+      gSteps[g].classList.add('pass');
+    }
+    verdict.className = 'verdict ok';
+    verdict.innerHTML = `<div class="vi">${icon('i-check')}</div><div><h4>${s.v[0]}</h4><p>${esc(s.v[1])}</p></div>`;
+  };
+  sWrap.addEventListener('click', ev => { const b = ev.target.closest('.spec'); if (b) runGate(+b.dataset.i); });
+  watch($('.gate'), () => setTimeout(() => runGate(0), 300));
+
+  /* ---------- onboarding: typed values file + timeline bar ---------- */
+  const CODE = [
+    ['c', '# One file = one project onboarded. Reviewed via PR.'],
+    ['k', 'tenant:'],
+    ['', '  displayName: ', 's', 'Team Gamma - Reporting'],
+    ['', '  owner: ', 's', 'team-gamma@example.com'],
+    ['', '  costCenter: ', 's', 'CC-3003'],
+    ['', '  contact: ', 's', '"#team-gamma-support"'],
+    ['k', 'sso:', 'c', '                # Entra group object IDs'],
+    ['', '  adminGroups: [', 'n', '<GAMMA_ADMIN_GROUP_ID>', '', ']'],
+    ['', '  developerGroups: [', 'n', '<GAMMA_DEV_GROUP_ID>', '', ']'],
+    ['k', 'parallelismLimit: ', 'n', '10'],
+    ['k', 'quota:'],
+    ['', '  requestsCpu: ', 's', '"8"'],
+    ['', '  requestsMemory: ', 's', '32Gi'],
+    ['k', 'workloadIdentity:'],
+    ['', '  clientId: ', 'n', '<GAMMA_MANAGED_IDENTITY_ID>'],
+    ['k', 'artifactRepository:'],
+    ['', '  storageAccount: ', 's', 'stawfgammadev'],
+    ['k', 'gitops:'],
+    ['', '  enabled: ', 'n', 'true'],
+    ['', '  repoURL: ', 's', 'https://git.example.com/gamma/jobs.git'],
+    ['', '  path: ', 's', 'argo-workflows/dev']
+  ];
+  const codeEl = $('#typeCode');
+  const lineHTML = parts => { let h = ''; for (let i = 0; i < parts.length; i += 2) { const cls = parts[i], txt = esc(parts[i + 1] || ''); h += cls ? `<span class="${cls}">${txt}</span>` : txt; } return h; };
+  const typeCode = async () => {
+    if (reduced) { codeEl.innerHTML = CODE.map(lineHTML).join('\n'); return; }
+    codeEl.innerHTML = '';
+    for (const parts of CODE) {
+      const full = lineHTML(parts); const plain = parts.filter((_, i) => i % 2).join('');
+      const span = document.createElement('span'); codeEl.appendChild(span);
+      const caret = document.createElement('span'); caret.className = 'caret'; codeEl.appendChild(caret);
+      for (let c = 1; c <= plain.length; c += 3) { span.textContent = plain.slice(0, c); await sleep(12); }
+      span.innerHTML = full; caret.remove(); codeEl.appendChild(document.createTextNode('\n'));
+    }
+    const caret = document.createElement('span'); caret.className = 'caret'; codeEl.appendChild(caret);
+  };
+  watch($('.code-card'), typeCode);
+  watch($('#timeline .tl'), () => { $('#tlBar').style.height = 'calc(100% - 20px)'; });
+
+  /* ---------- proof terminal + rings ---------- */
+  const TERM = [
+    ['p', '$ KUBE_CONTEXT=lab scripts/lab/smoke-test.sh'],
+    ['h', '== 1. GitOps'], ['ok', '  PASS  all platform/tenant apps Synced+Healthy'],
+    ['h', '== 2. SSO'], ['ok', '  PASS  redirect -> login.microsoftonline.com'],
+    ['h', '== 3. Tenant isolation'], ['ok', '  PASS  team-alpha CI can list its own workflows'],
+    ['ok', '  PASS  team-beta CI denied on awf-team-alpha (403)'], ['ok', '  PASS  WorkflowTemplate nightly-etl delivered by tenant GitOps app'],
+    ['h', '== 4. Run the ETL template'], ['ok', '  PASS  submitted nightly-etl-6k5nb'],
+    ['ok', '  PASS  workflow Succeeded (extract -> transform -> load with artifact)'], ['ok', '  PASS  workflow present in Postgres archive'],
+    ['h', '== 5. Governance (Kyverno Enforce)'], ['ok', '  PASS  serviceAccountName=sso-admin rejected'],
+    ['ok', '  PASS  podSpecPatch rejected'], ['ok', '  PASS  unapproved registry blocked at admission'],
+    ['h', '== 6. Namespace guard-rails'], ['ok', '  PASS  PSA enforce=restricted'], ['ok', '  PASS  ResourceQuota present'],
+    ['', ''], ['h', 'passed=13 failed=0'],
+    ['p', '$ scripts/lab/policy-matrix.sh'], ['d', '  … 14 allow/deny cases against the live admission webhook'], ['h', 'failures=0']
+  ];
+  const term = $('#term');
+  const playTerm = async () => {
+    term.innerHTML = '';
+    for (const [c, t] of TERM) { const d = document.createElement('div'); if (c) d.className = c; d.textContent = t || ' '; term.appendChild(d); term.scrollTop = term.scrollHeight; await sleep(c === 'h' ? 260 : 150); }
+  };
+  watch($('.term'), playTerm);
+  $$('[data-ring]').forEach(r => watch(r.closest('.ring-card'), () => { r.style.strokeDashoffset = '0'; }));
+
+  /* ---------- presentation mode ---------- */
+  const sections = $$('main > section');
+  const body = document.body, root = document.documentElement;
+  const notes = $('#notes'), toast = $('#toast');
+  let present = false, showNotes = false;
+  const current = () => { let idx = 0; sections.forEach((s, i) => { if (s.getBoundingClientRect().top <= innerHeight * .4) idx = i; }); return idx; };
+  const updateHud = () => {
+    const i = current(); $('#slideCount').textContent = `${i + 1} / ${sections.length}`;
+    $('#notesTitle').textContent = sections[i].dataset.title || ''; $('#notesText').textContent = sections[i].dataset.notes || '';
+  };
+  const go = d => { const i = Math.max(0, Math.min(sections.length - 1, current() + d)); sections[i].scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); };
+  const flash = msg => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(flash.t); flash.t = setTimeout(() => toast.classList.remove('show'), 2200); };
+  const setPresent = on => {
+    present = on; body.classList.toggle('present', on); root.classList.toggle('present-snap', on);
+    $('#presentBtn').setAttribute('aria-pressed', on);
+    if (on) { flash('Presenting: ← → to navigate · N notes · F fullscreen · Esc to exit'); updateHud(); }
+    else { notes.classList.remove('show'); showNotes = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  };
+  const toggleNotes = () => { showNotes = !showNotes; notes.classList.toggle('show', showNotes); $('#notesBtn').setAttribute('aria-pressed', showNotes); updateHud(); };
+  $('#presentBtn').addEventListener('click', () => setPresent(!present));
+  $('#prevBtn').addEventListener('click', () => go(-1)); $('#nextBtn').addEventListener('click', () => go(1));
+  $('#notesBtn').addEventListener('click', toggleNotes); $('#exitBtn').addEventListener('click', () => setPresent(false));
+  addEventListener('scroll', () => { if (present) updateHud(); }, { passive: true });
+  addEventListener('keydown', ev => {
+    const tag = (ev.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'p') { setPresent(!present); return; }
+    if (!present) return;
+    if (['arrowright', 'arrowdown', 'pagedown', ' '].includes(k)) { ev.preventDefault(); go(1); }
+    else if (['arrowleft', 'arrowup', 'pageup'].includes(k)) { ev.preventDefault(); go(-1); }
+    else if (k === 'home') { ev.preventDefault(); sections[0].scrollIntoView(); }
+    else if (k === 'end') { ev.preventDefault(); sections[sections.length - 1].scrollIntoView(); }
+    else if (k === 'n') toggleNotes();
+    else if (k === 'f') { if (!document.fullscreenElement) root.requestFullscreen?.().catch(() => {}); else document.exitFullscreen(); }
+    else if (k === 'escape') setPresent(false);
+  });
+})();
+</script>
+</body>
+</html>
